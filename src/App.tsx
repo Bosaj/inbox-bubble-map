@@ -489,6 +489,7 @@ export default function App() {
           const session = await finishOutlookRedirect(msClientId!)
           if (!active()) return
           if (session) {
+            void googleStatus().then((status) => live && setGoogleCfg(status)) // "Add account" and the switcher need it
             await openOutlook(session.email, session.name, session.getToken)
             return
           }

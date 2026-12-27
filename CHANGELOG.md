@@ -26,6 +26,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - People who had signed in before could be asked to choose their Google account twice.
 - After a deployment the installed app showed the old version for one or more visits. The page now comes from the network, with the stored copy as fallback when offline or after 3 seconds.
 - Menus that open from the header let the text behind them show through on a desktop, and the Arabic header took an extra line on phones.
+- After signing in to Outlook on Microsoft's page, adding a Gmail account signed in for that tab only, and Google accounts without a saved map were missing from the switcher.
 - A mailbox that was left before it had loaded completely did not go on loading on the next visit.
 - The connect dialog said the token "stays in this tab"; it stays in the browser.
 
