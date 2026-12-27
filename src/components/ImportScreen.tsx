@@ -4,6 +4,7 @@ import { PROVIDERS, type Provider } from '../lib/providers'
 import { Button, num } from './ui'
 import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
+import { ProviderLogo } from './ProviderLogo'
 
 export interface Progress {
   label: string
@@ -173,9 +174,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                       onClick={() => onProvider(p)}
                       className="press flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-2.5 text-start hover:border-ink-3"
                     >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-xl text-[13px] font-bold text-white" style={{ background: p.color }}>
-                        {p.name.charAt(0)}
-                      </span>
+                      <ProviderLogo id={p.id} />
                       <span className="min-w-0">
                         <span className="block text-[13.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{t.providerName[p.id] ?? p.name}</span>
                       </span>

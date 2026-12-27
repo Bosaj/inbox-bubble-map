@@ -3,6 +3,8 @@ import { ChevronDown, ExternalLink, Eye, EyeOff, FlaskConical, KeyRound, Lock, S
 import type { Provider } from '../lib/providers'
 import { Button } from './ui'
 import { useI18n } from '../i18n'
+import { GoogleButton } from './GoogleButton'
+import { ProviderLogo } from './ProviderLogo'
 import { GMAIL_SCOPE } from '../lib/gmail'
 import { MS_SCOPES } from '../lib/outlook'
 
@@ -71,9 +73,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
       <div className="max-h-[88dvh] overflow-y-auto p-5 sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-2xl text-[17px] font-bold text-white" style={{ background: provider.color }}>
-              {provider.name.charAt(0)}
-            </span>
+            <ProviderLogo id={provider.id} size={46} />
             <div>
               <h2 id="connect-title" className="text-[18px] font-semibold leading-tight">
                 {t.connect(name)}
@@ -104,9 +104,13 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
                 <FlaskConical size={16} className="mt-0.5 shrink-0 text-accent" /> {t.googleTesting}
               </p>
             )}
-            <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
-              <ShieldCheck size={16} /> {t.signInWith(provider.id === 'gmail' ? 'Google' : 'Microsoft')}
-            </Button>
+            {provider.id === 'gmail' ? (
+              <GoogleButton label={t.signInWith('Google')} disabled={busy} onClick={() => oauth(limit)} />
+            ) : (
+              <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
+                <ShieldCheck size={16} /> {t.signInWith('Microsoft')}
+              </Button>
+            )}
             <p className="flex items-start gap-2 text-[12.5px] text-ink-3">
               <Lock size={14} className="mt-0.5 shrink-0" />
               {t.oauthNote(provider.id === 'gmail' ? GMAIL_SCOPE.split('/').pop()! : MS_SCOPES.join(', '))}
