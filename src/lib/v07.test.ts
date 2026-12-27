@@ -233,6 +233,15 @@ describe('one-click unsubscribe relay', () => {
 })
 
 describe('translations', () => {
+  it('says before Google sign-in that only invited testers can use it, and what others can do', () => {
+    const invited = { en: 'invited testers', fr: 'testeurs invités', ar: 'المدعوّين' }
+    for (const lang of ['en', 'fr', 'ar'] as const) {
+      expect(STRINGS[lang].googleTesting).toContain(invited[lang])
+      expect(STRINGS[lang].googleTesting).toContain('Google')
+      expect(STRINGS[lang].googleTesting).toContain('Outlook')
+    }
+  })
+
   it('covers every key in French and Arabic', () => {
     const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v).map((x) => `${k}.${x}`) : [k]))
     const en = keys(STRINGS.en).sort()
