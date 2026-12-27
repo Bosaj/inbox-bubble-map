@@ -116,6 +116,6 @@ export function metaFromHeaders(h: Record<string, string>, labels: string[] = []
     oneClick: /one-click/i.test(h['list-unsubscribe-post'] ?? ''),
     listId: h['list-id'] ? decodeWords(h['list-id']).trim() : undefined,
     bulk: /bulk|list|junk/.test(precedence) || Boolean(h['list-id']),
-    labels: labels.length ? labels : (h['x-gmail-labels'] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    labels: labels.length ? labels : decodeWords(h['x-gmail-labels'] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   }
 }

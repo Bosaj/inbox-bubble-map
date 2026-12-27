@@ -486,17 +486,19 @@ export default function App() {
   const fetchOutlookInto = useCallback(
     async (email: string, name: string | undefined, getToken: TokenSource, limit: number, replace: boolean) => {
       const token = await getToken()
-      const msgs = await fetchOutlookMetadata(token, { limit, onProgress: (p) => (replace ? setStream(p) : setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done })) })
+      const msgs = await fetchOutlookMetadata(token, { limit, onProgress: (p) => (replace ? setStream(Number.isFinite(limit) ? p : { done: p.done, total: 0, all: true }) : setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done })) })
       if (!msgs.length) throw new Error(t.emptyMailbox)
       const id = accountId('outlook', email)
       const box = outlookMailbox(getToken)
-      accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit, outlookToken: getToken, complete: msgs.length < limit }
-      setComplete(msgs.length < limit)
+      const complete = msgs.length < limit
+      const kept = complete ? msgs.length : limit
+      accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit: kept, outlookToken: getToken, complete }
+      setComplete(complete)
       if (replace) setMessages(msgs)
       else load(msgs, { kind: 'live', name: 'Outlook', count: msgs.length }, box)
       setAccount({ id, kind: 'outlook', email, name, mode: 'server', syncedAt: Date.now() })
       setSource({ kind: 'live', name: 'Outlook', count: msgs.length })
-      await saveAccount({ id, kind: 'outlook', email, name, limit, messages: msgs, syncedAt: Date.now() })
+      await saveAccount({ id, kind: 'outlook', email, name, limit: kept, complete, messages: msgs, syncedAt: Date.now() })
       return msgs.length
     },
     [load, t],
@@ -515,7 +517,8 @@ export default function App() {
         setAccount({ id, kind: 'outlook', email, name: name ?? cached.name, mode: 'server', syncedAt: cached.syncedAt })
         setSyncing(true)
         try {
-          await fetchOutlookInto(email, name, getToken, cached.limit, true)
+          // a complete mailbox is read in full again; stopping at the old size would count as incomplete and load everything twice
+          await fetchOutlookInto(email, name, getToken, cached.complete ? Number.POSITIVE_INFINITY : cached.limit, true)
         } catch (err) {
           setNotice(t.failed(errorText(err, t)))
         } finally {
@@ -807,7 +810,7 @@ export default function App() {
                 if (account.kind === 'outlook' && accountRef.current?.outlookToken) {
                   const getToken = accountRef.current.outlookToken
                   setSyncing(true)
-                  void fetchOutlookInto(account.email, account.name, getToken, accountRef.current.limit, true)
+                  void fetchOutlookInto(account.email, account.name, getToken, complete ? Number.POSITIVE_INFINITY : accountRef.current.limit, true)
                     .then(() => setNotice(t.account.upToDate))
                     .catch((err) => setNotice(t.failed(errorText(err, t))))
                     .finally(() => {

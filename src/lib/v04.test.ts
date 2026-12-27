@@ -160,6 +160,7 @@ describe('provider clients', () => {
   it('pages Graph results and falls back when headers are refused', async () => {
     const calls: string[] = []
     const f = (async (url: string) => {
+      if (url.endsWith('$batch')) return new Response('{}') // folder lookup
       calls.push(url)
       if (url.includes('internetMessageHeaders')) return new Response('', { status: 403 })
       const page = url.includes('skip')

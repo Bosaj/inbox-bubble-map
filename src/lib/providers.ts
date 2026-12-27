@@ -112,7 +112,9 @@ async function relay<T>(payload: Record<string, unknown>, fetchImpl: typeof fetc
 /** Ask this site's relay function to read message headers over IMAP. */
 export async function fetchViaImap(opts: ImapOptions, fetchImpl: typeof fetch = fetch): Promise<MessageMeta[]> {
   const data = await relay<{ messages?: RelayMessage[] }>({ host: opts.host, email: opts.email, password: opts.password, limit: opts.limit, mailbox: opts.mailbox }, fetchImpl, opts.signal)
-  return relayToMeta(data.messages ?? [])
+  // "All Mail" folders also hold what you sent; you are not one of your senders
+  const self = opts.email.toLowerCase()
+  return relayToMeta(data.messages ?? []).filter((m) => m.fromEmail !== self)
 }
 
 /**

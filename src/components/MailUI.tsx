@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Archive, BellOff, Check, ExternalLink, Inbox, Loader2, Mail, MailCheck, MailOpen, OctagonAlert, RefreshCw, ShieldAlert, ShieldCheck, Square, Trash2, Volume2 } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
-import { AuthExpired, MailError, parseMailto, readerDocument, type MailAction, type MailItem, type Mailbox, type MailBody } from '../lib/mailbox'
+import { actOnAll, AuthExpired, MailError, parseMailto, readerDocument, type MailAction, type MailItem, type Mailbox, type MailBody } from '../lib/mailbox'
 import { useI18n, type Strings } from '../i18n'
 import { ago, Button, CloseButton, dateTimeFmt, LinkButton, Modal, num } from './ui'
 
@@ -168,7 +168,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
     setBusy(action)
     setError(null)
     try {
-      await mailbox.act([item.id], action)
+      await actOnAll(mailbox, [item.id], action)
       onApplied(action, item)
       if (action !== 'read' && action !== 'unread') onClose()
     } catch (e) {
@@ -323,7 +323,7 @@ export function MailSection({ sender, mailbox, onApplied }: { sender: Sender; ma
     const { action, ids } = confirm
     setBusy(true)
     try {
-      const done = await mailbox.act(ids, action, (d) => setProgress(t.working(num(d), num(ids.length))))
+      const done = await actOnAll(mailbox, ids, action, (d) => setProgress(t.working(num(d), num(ids.length))))
       setConfirm(null)
       onApplied(action, emails, done)
       if (action === 'read') setItems((list) => list?.map((x) => ({ ...x, unread: false })) ?? null)

@@ -87,7 +87,12 @@ export async function pool<T>(items: T[], concurrency: number, fn: (item: T) => 
 export function parseMailto(href: string): { to: string; subject: string; body: string } | null {
   if (!/^mailto:/i.test(href)) return null
   const [addr, query = ''] = href.slice(7).split('?')
-  const to = decodeURIComponent(addr ?? '').split(',')[0]!.trim()
+  let to: string
+  try {
+    to = decodeURIComponent(addr ?? '').split(',')[0]!.trim()
+  } catch {
+    return null // malformed %-escapes; the header is written by the sender
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return null
   const params = new URLSearchParams(query)
   return { to, subject: params.get('subject') || 'unsubscribe', body: params.get('body') || 'unsubscribe' }
@@ -122,12 +127,19 @@ export function applyToMessages(messages: MessageMeta[], emails: string[], actio
   })
 }
 
+/** Apply an action to every id. Fails with "partial" when the provider confirmed fewer, so the map never hides mail that is still there. */
+export async function actOnAll(mb: Mailbox, ids: string[], action: MailAction, onProgress?: (done: number) => void): Promise<number> {
+  const done = await mb.act(ids, action, onProgress)
+  if (done < ids.length) throw new MailError('partial', `Only ${done} of ${ids.length} messages changed.`)
+  return done
+}
+
 /** Count a sender's messages, then apply one action to all of them. */
 export async function cleanSender(mb: Mailbox, emails: string[], action: MailAction, onProgress?: (done: number, total: number) => void): Promise<number> {
   const ids = await mb.ids(emails)
   if (!ids.length) return 0
   onProgress?.(0, ids.length)
-  return mb.act(ids, action, (d) => onProgress?.(d, ids.length))
+  return actOnAll(mb, ids, action, (d) => onProgress?.(d, ids.length))
 }
 
 /* ---------- demo mailbox: generated mail, actions simulated in memory ---------- */

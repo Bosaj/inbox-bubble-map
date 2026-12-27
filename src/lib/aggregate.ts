@@ -105,7 +105,7 @@ export function inRange<T extends { date: number }>(messages: T[], days: number 
  * Personal freemail addresses (gmail.com …) are always grouped per person.
  */
 export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'): Sender[] {
-  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number> }>()
+  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number>; httpAt: number; mailtoAt: number }>()
   for (const m of messages) {
     const domain = domainOf(m.fromEmail)
     const root = rootDomain(domain)
@@ -128,6 +128,8 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
         months: {},
         tabs: new Map(),
         cats: { bulk: 0, automated: 0, people: 0 },
+        httpAt: -1,
+        mailtoAt: -1,
       }
       map.set(key, s)
     }
@@ -145,16 +147,23 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
     } else if (m.subject && s.subjects.length < 3 && !s.subjects.includes(m.subject)) s.subjects.push(m.subject)
     if (!s.label && m.fromName) s.label = m.fromName
     if (!s.emails.includes(m.fromEmail) && s.emails.length < 20) s.emails.push(m.fromEmail)
-    if (m.unsubHttp && !s.unsubHttp) s.unsubHttp = m.unsubHttp
-    if (m.unsubMailto && !s.unsubMailto) s.unsubMailto = m.unsubMailto
-    if (m.oneClick) s.oneClick = true
+    // links expire, so the newest message wins; one-click is only valid for the link it came with
+    if (m.unsubHttp && m.date > s.httpAt) {
+      s.httpAt = m.date
+      s.unsubHttp = m.unsubHttp
+      s.oneClick = m.oneClick
+    }
+    if (m.unsubMailto && m.date > s.mailtoAt) {
+      s.mailtoAt = m.date
+      s.unsubMailto = m.unsubMailto
+    }
     s.cats[categorize(m)]++
     const tab = gmailTab(m.labels)
     if (tab) s.tabs.set(tab, (s.tabs.get(tab) ?? 0) + 1)
   }
 
   return [...map.values()]
-    .map(({ tabs, cats, ...s }) => {
+    .map(({ tabs, cats, httpAt: _http, mailtoAt: _mailto, ...s }) => {
       // the dominant category wins; ties go to the more "cleanable" one
       const category = (Object.keys(cats) as Category[]).sort((a, b) => cats[b] - cats[a] || RANK[b] - RANK[a])[0]!
       const gmailCategory = [...tabs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
