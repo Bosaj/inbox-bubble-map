@@ -43,7 +43,7 @@ function Logo() {
 }
 
 export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, error }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
 
@@ -98,7 +98,10 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
           <p className="mt-8 flex max-w-md items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 text-[13.5px] text-ink-2 shadow-card">
             <Lock size={16} className="mt-0.5 shrink-0 text-accent" />
             <span>
-              <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}
+              <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}{' '}
+              <a href={`/privacy.html#${lang}`} target="_blank" rel="noopener" className="font-medium text-accent underline underline-offset-2">
+                {t.privacyLink}
+              </a>
             </span>
           </p>
         </section>
