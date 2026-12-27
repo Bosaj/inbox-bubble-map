@@ -2,23 +2,20 @@ import { Cloud, Mail } from 'lucide-react'
 import type { ProviderId } from '../lib/providers'
 import aol from '../assets/providers/aol.svg'
 import fastmail from '../assets/providers/fastmail.svg'
-import gmail from '../assets/providers/gmail.svg'
 import gmx from '../assets/providers/gmx.svg'
 import microsoft from '../assets/providers/microsoft.svg'
 import yahoo from '../assets/providers/yahoo.svg'
-import zoho from '../assets/providers/zoho.svg'
 
 /**
  * Marks that name the mail service behind each button. Sources and terms: docs/BRAND-ASSETS.md.
  * Microsoft and Apple do not license their product icons, so Outlook uses the Microsoft
- * sign-in symbol and iCloud a generic cloud.
+ * sign-in symbol and iCloud a generic cloud. Google and Zoho ask for approval first, so
+ * Gmail and Zoho Mail use the same plain envelope as "Other (IMAP)".
  */
 const LOGO: Partial<Record<ProviderId, { src: string; scale: number }>> = {
-  gmail: { src: gmail, scale: 0.68 },
   outlook: { src: microsoft, scale: 0.6 },
   yahoo: { src: yahoo, scale: 0.72 },
   gmx: { src: gmx, scale: 0.82 },
-  zoho: { src: zoho, scale: 0.84 },
   fastmail: { src: fastmail, scale: 0.68 },
   aol: { src: aol, scale: 0.8 },
 }

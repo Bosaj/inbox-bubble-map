@@ -4,12 +4,12 @@ The start screen names the mail service behind each button with a small mark. Th
 
 | Service | File | Source | Terms found |
 |---|---|---|---|
-| Gmail | `src/assets/providers/gmail.svg` | Google product logo (`fonts.gstatic.com`) | Google asks for approval through its [Partner Marketing Hub](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/). Not requested yet. |
+| Gmail | none | Generic envelope from Lucide | Google asks for approval of its product logo through its [Partner Marketing Hub](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/). Not requested yet. |
 | Outlook / Hotmail | `src/assets/providers/microsoft.svg` | [Microsoft sign-in symbol](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps) | Microsoft provides this symbol for sign-in buttons. Its [trademark rules](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) forbid the Outlook icon without a license. |
 | Yahoo Mail | `src/assets/providers/yahoo.svg` | Simple Icons 9.21.0 (CC0 file) | No public rules found. |
 | iCloud Mail | none | Generic cloud from Lucide | [Apple](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html) forbids its icons without a license. |
 | GMX | `src/assets/providers/gmx.svg` | [United Internet media center](https://www.united-internet.de/en/newsroom/media-center/logos.html) | The page states no rules. |
-| Zoho Mail | `src/assets/providers/zoho.svg` | [Zoho branding](https://www.zoho.com/branding/) | Zoho asks for approval (branding@zohocorp.com). Not requested yet. |
+| Zoho Mail | none | Generic envelope from Lucide | [Zoho](https://www.zoho.com/branding/) asks for approval of its logo (branding@zohocorp.com). Not requested yet. |
 | Fastmail | `src/assets/providers/fastmail.svg` | Fastmail site icon | Subject to Fastmail's marks agreement ([media kit](https://www.fastmail.com/media-kit/)). |
 | AOL Mail | `src/assets/providers/aol.svg` | Simple Icons 13.21.0 (CC0 file) | No public rules found. |
 

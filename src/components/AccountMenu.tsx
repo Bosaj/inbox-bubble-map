@@ -20,8 +20,11 @@ export function AccountList({ accounts, onPick }: { accounts: AccountRef[]; onPi
         <li key={a.id}>
           <button type="button" className={item} onClick={() => onPick(a)} aria-label={`${t.account.open(a.email)} (${serviceName(a.kind, t)})`}>
             <ProviderLogo id={a.kind} size={28} />
-            <span className="min-w-0 flex-1 truncate text-start font-medium">
-              <bdi dir="ltr">{a.email}</bdi>
+            <span className="min-w-0 flex-1 text-start">
+              <span className="block truncate font-medium">
+                <bdi dir="ltr">{a.email}</bdi>
+              </span>
+              <span className="block text-[11.5px] text-ink-3">{serviceName(a.kind, t)}</span>
             </span>
             <ChevronRight size={15} className="shrink-0 text-ink-3 rtl:rotate-180" />
           </button>
@@ -85,7 +88,9 @@ export function AccountMenu({ account, others, busy, complete, onSync, onOlder, 
                   <bdi dir="ltr">{email}</bdi>
                 </p>
               )}
-              <p className="text-[12px] text-ink-3">{t.account.synced(ago(account.syncedAt))}</p>
+              <p className="text-[12px] text-ink-3">
+                <bdi>{serviceName(account.kind, t)}</bdi> · {t.account.synced(ago(account.syncedAt))}
+              </p>
             </div>
           </div>
           {account.expired ? (

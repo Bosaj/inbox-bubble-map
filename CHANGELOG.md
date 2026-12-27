@@ -53,6 +53,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Changed
 - New layout below 1024 px: menus and the sender panel are bottom sheets, all controls fit without sideways scrolling, and touch targets are at least 44 px. Tapping next to a small bubble opens it. Works right-to-left.
 - "Sign in with Google" follows Google's button guidelines.
+- Gmail and Zoho Mail show a plain envelope instead of their logos, whose owners ask for approval first. The names stay as text, and the account menu now names the service of each account.
 - `/api/logo` asks Google's icon service first (larger icons) and DuckDuckGo second.
 - `package.json` and the README badge now name the proprietary license that `LICENSE` already states.
 - The repository checks test real facts (one version, one license, working links, documented environment variables) instead of only that files exist.
