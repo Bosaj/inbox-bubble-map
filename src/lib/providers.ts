@@ -97,7 +97,8 @@ interface RelayMessage {
 async function relay<T>(payload: Record<string, unknown>, fetchImpl: typeof fetch, signal?: AbortSignal): Promise<T> {
   const res = await fetchImpl('/api/imap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string }
-  if (!res.ok) throw new MailError(data.error ?? 'generic', data.message ?? `The mail relay failed (${res.status}).`)
+  // the firewall answers 429 in plain text, before the relay runs
+  if (!res.ok) throw new MailError(data.error ?? (res.status === 429 ? 'rate' : 'generic'), data.message ?? `The mail relay failed (${res.status}).`)
   return data
 }
 
