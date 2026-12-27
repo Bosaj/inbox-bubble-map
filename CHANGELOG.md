@@ -17,6 +17,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - A logo source that timed out was remembered as "no logo" for a week. Now it is asked again.
 - On phones and tablets the Filters, Display and Select menus were cut off and part of the toolbar was off-screen. See *Changed*.
 - A sender opened from a scrolled list started halfway down.
+- After Google sign-in the start page stayed on screen, without any progress, until the first messages were read (7.8 s measured on a first visit). An opening screen now shows until the map appears.
+- The first map waits for 100 messages instead of 200, reading starts before the full list is known, and the first 150 reads are no longer held back to 30 per second.
+- People who had signed in before could be asked to choose their Google account twice.
+- After a deployment the installed app showed the old version for one or more visits. The page now comes from the network, with the stored copy as fallback when offline or after 3 seconds.
 - The connect dialog said the token "stays in this tab"; it stays in the browser.
 
 ### Security
@@ -33,10 +37,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Senders in the table can be opened with the keyboard.
 - The Gmail dialog explains what to do when Google blocks the sign-in.
 - The Gmail dialog says that Google sign-in is in testing and open to invited testers only, and points everyone else to the demo inbox or Outlook.
+- Logos of the mail services on the start screen, bundled with the app (`docs/BRAND-ASSETS.md`).
 - Sender logos in the list, the table and the sender panel. Personal addresses show initials and a small provider badge.
 
 ### Changed
 - New layout below 1024 px: menus and the sender panel are bottom sheets, all controls fit without sideways scrolling, and touch targets are at least 44 px. Tapping next to a small bubble opens it. Works right-to-left.
+- "Sign in with Google" follows Google's button guidelines.
 - `/api/logo` asks Google's icon service first (larger icons) and DuckDuckGo second.
 - `package.json` and the README badge now name the proprietary license that `LICENSE` already states.
 - The repository checks test real facts (one version, one license, working links, documented environment variables) instead of only that files exist.
