@@ -73,8 +73,23 @@ export default defineConfig({
         // the app shell works offline; mail, sign-in and relays always go to the network
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // redirect.html has its own headers, so it must never come from the cache; og.png is for link previews only
-        globIgnores: ['redirect.html', 'og.png'],
-        navigateFallbackDenylist: [/^\/api\//, /^\/redirect\.html/, /^\/(robots|sitemap)\./],
+        globIgnores: ['redirect.html', 'og.png', 'privacy.html'],
+        // The page itself comes from the network, so a new deployment shows on the next load.
+        // The stored copy answers only when the network is down or takes longer than 3 seconds.
+        navigateFallback: null,
+        directoryIndex: null as unknown as string,
+        navigationPreload: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html'),
+            handler: 'NetworkFirst',
+            options: {
+              networkTimeoutSeconds: 3,
+              // no second copy: the precached page is the one whose scripts are stored with it
+              plugins: [{ cacheWillUpdate: async () => null, cachedResponseWillBeUsed: async () => caches.match('/index.html', { ignoreSearch: true }) }],
+            },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 3_000_000,
       },
     }),
