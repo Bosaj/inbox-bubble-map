@@ -12,6 +12,8 @@ const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { sta
 
 let signedIn: string[] = []
 let ended: string[] = []
+/** Mail on the server that is not on the device yet. */
+let older: string[] = []
 /** Holds back the answer to A's sync. */
 let gate: Promise<void> | null = null
 
@@ -20,6 +22,7 @@ beforeEach(async () => {
   signedIn = [A, B]
   ended = []
   gate = null
+  older = []
   await saveAccount({ id: `gmail:${A}`, kind: 'gmail', email: A, historyId: '1', limit: 2000, complete: true, messages: mail('alpha', 3), syncedAt: 1 })
   await saveAccount({ id: `gmail:${B}`, kind: 'gmail', email: B, historyId: '1', limit: 2000, complete: true, messages: mail('beta', 5), syncedAt: 1 })
   setLastAccount(`gmail:${A}`)
@@ -42,6 +45,8 @@ beforeEach(async () => {
       await gate
       return json({ historyId: '2', history: [{ messagesAdded: [{ message: { id: 'late', labelIds: ['INBOX'] } }] }] })
     }
+    if (u.includes('/messages?')) return json({ messages: older.map((id) => ({ id })) })
+    if (u.includes('/messages/old')) return json({ id: u.split('/messages/')[1]!.split('?')[0], internalDate: '1600000000000', payload: { headers: [{ name: 'From', value: 'Old <old@old.example>' }] } })
     if (u.includes('/messages/late')) return json({ id: 'late', internalDate: '1700000000000', payload: { headers: [{ name: 'From', value: 'Late <late@late.example>' }] } })
     return json({})
   })
@@ -77,6 +82,17 @@ describe('account switcher', () => {
     // back again: the new mail arrives where it belongs
     await userEvent.click(within(await openMenu(B)).getByRole('button', { name: `Open ${A} (Gmail)` }))
     await map(4)
+  })
+
+  it('goes on loading a mailbox that was left before it was complete', async () => {
+    older = ['old1', 'old2']
+    await saveAccount({ id: `gmail:${B}`, kind: 'gmail', email: B, historyId: '1', limit: 2000, complete: false, messages: mail('beta', 5), syncedAt: 1 })
+    setLastAccount(`gmail:${A}`)
+    render(<App />)
+    await map(4)
+    await userEvent.click(within(await openMenu(A)).getByRole('button', { name: `Open ${B} (Gmail)` }))
+    await map(5)
+    await screen.findByRole('img', { name: /Bubble map of 6 senders/ }, { timeout: 4000 })
   })
 
   it('logs out of the open account only and opens the other one', async () => {

@@ -633,8 +633,10 @@ export default function App() {
   useEffect(() => {
     if (!account || account.expired || !mailbox || syncing || stream || complete || connecting) return
     if (backfillStarted.current === account.id) return
-    backfillStarted.current = account.id
-    const id = setTimeout(() => void backfill(), 1500)
+    const id = setTimeout(() => {
+      backfillStarted.current = account.id // only now: a sync that starts first cancels this timer
+      void backfill()
+    }, 1500)
     return () => clearTimeout(id)
   }, [account, mailbox, syncing, stream, complete, connecting, backfill])
 
