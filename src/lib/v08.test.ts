@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { seal, unseal, SESSION_COOKIE, OAUTH_COOKIE } from '../../api/_lib/session'
+import { seal, sessionCookieFor, unseal, SESSION_COOKIE, OAUTH_COOKIE } from '../../api/_lib/session'
 import { callbackHandler, loginHandler, sessionHandler, type GoogleEnv } from '../../api/_lib/google'
 import { applyChanges, foldHistory } from './gmail'
-import { accountId, deleteAccount, loadAccount, saveAccount } from './store'
+import { accountId, deleteAccount, listAccounts, loadAccount, saveAccount } from './store'
 import { googleSession, serverTokenSource } from './account'
 import type { MessageMeta } from './headers'
 
@@ -55,7 +55,7 @@ describe('Google sign-in (code flow + PKCE)', () => {
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe('/?auth=google')
     expect(posted).toContain('code_verifier=')
-    const session = unseal<{ rt: string; email: string }>(getCookie(res, SESSION_COOKIE), env.secret!)
+    const session = unseal<{ rt: string; email: string }>(getCookie(res, sessionCookieFor('me@gmail.com')), env.secret!)
     expect(session).toMatchObject({ rt: 'rt', email: 'me@gmail.com' })
 
     const wrongState = await callbackHandler(new Request(`${ORIGIN}/api/google/callback?code=c1&state=nope`, { headers: { cookie: oauthCookie } }), env, google)
@@ -69,12 +69,13 @@ describe('Google sign-in (code flow + PKCE)', () => {
     const stale = `${SESSION_COOKIE}=${seal({ rt: 'rt', at: 'old', exp: Date.now() + 10_000, email: 'me@gmail.com' }, env.secret!)}`
     const headers = { cookie: stale, origin: ORIGIN, host: 'app.example' }
     const status = await sessionHandler(new Request(`${ORIGIN}/api/google/session`, { headers: { cookie: stale } }), env)
-    expect(await status.json()).toEqual({ configured: true, signedIn: true, email: 'me@gmail.com', name: null })
+    expect(await status.json()).toEqual({ configured: true, signedIn: true, email: 'me@gmail.com', name: null, accounts: [{ email: 'me@gmail.com', name: null }] })
 
     const refresh = (async () => new Response(JSON.stringify({ access_token: 'new', expires_in: 3600 }))) as unknown as typeof fetch
     const res = await sessionHandler(new Request(`${ORIGIN}/api/google/session`, { method: 'POST', headers }), env, refresh)
     expect((await res.json()).accessToken).toBe('new')
-    expect(getCookie(res, SESSION_COOKIE)).toBeTruthy()
+    expect(getCookie(res, sessionCookieFor('me@gmail.com'))).toBeTruthy()
+    expect(getCookie(res, SESSION_COOKIE)).toBe('') // moved from the old single cookie
 
     const revoked = (async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })) as unknown as typeof fetch
     const gone = await sessionHandler(new Request(`${ORIGIN}/api/google/session`, { method: 'POST', headers }), env, revoked)
@@ -96,6 +97,61 @@ describe('Google sign-in (code flow + PKCE)', () => {
   })
 })
 
+describe('several Google accounts at once', () => {
+  const jar = (...list: { email: string; ts?: number }[]) => list.map((s) => `${sessionCookieFor(s.email)}=${seal({ rt: `rt-${s.email}`, at: `at-${s.email}`, exp: Date.now() + 3_600_000, ...s }, env.secret!)}`).join('; ')
+  const ask = (method: string, cookie: string, account?: string, f?: typeof fetch) => sessionHandler(new Request(`${ORIGIN}/api/google/session`, { method, headers: { cookie, origin: ORIGIN, host: 'app.example', ...(account ? { 'x-google-account': encodeURIComponent(account) } : {}) } }), env, f)
+  const both = jar({ email: 'a@gmail.com', ts: 1 }, { email: 'b@gmail.com', ts: 2 })
+
+  it('gives each account its own token, and never another one’s', async () => {
+    expect(await (await ask('POST', both, 'A@gmail.com')).json()).toMatchObject({ accessToken: 'at-a@gmail.com', email: 'a@gmail.com' })
+    expect(await (await ask('POST', both, 'b@gmail.com')).json()).toMatchObject({ accessToken: 'at-b@gmail.com' })
+    expect((await ask('POST', both, 'c@gmail.com')).status).toBe(401)
+    expect((await ask('POST', both, '%')).status).toBe(401)
+    // without a name: the latest sign-in, with the list of all of them and no token in it
+    const latest = await (await ask('GET', both)).json()
+    expect(latest).toMatchObject({ email: 'b@gmail.com', accounts: [{ email: 'b@gmail.com' }, { email: 'a@gmail.com' }] })
+    expect(JSON.stringify(latest)).not.toMatch(/[ar]t-/)
+  })
+
+  it('logs out of one account only', async () => {
+    const revoked: string[] = []
+    const f = (async (_: string, init: RequestInit) => (revoked.push(new URLSearchParams(String(init.body)).get('token')!), new Response('{}'))) as unknown as typeof fetch
+    const res = await ask('DELETE', both, 'a@gmail.com', f)
+    expect(revoked).toEqual(['rt-a@gmail.com'])
+    expect(res.headers.getSetCookie().map((c) => c.split('=')[0])).toEqual([sessionCookieFor('a@gmail.com')])
+    // an unknown account ends nobody's session
+    expect((await ask('DELETE', both, 'c@gmail.com', f)).headers.getSetCookie()).toEqual([])
+    expect(revoked).toHaveLength(1)
+  })
+
+  it('keeps the others when one is added, up to eight', async () => {
+    const signIn = async (cookie: string) => {
+      const login = loginHandler(new Request(`${ORIGIN}/api/google/login`), env)
+      const state = new URL(login.headers.get('location')!).searchParams.get('state')
+      const idToken = `x.${Buffer.from(JSON.stringify({ email: 'new@gmail.com' })).toString('base64url')}.y`
+      const google = (async () => new Response(JSON.stringify({ access_token: 'at', refresh_token: 'rt', id_token: idToken, scope: 'https://www.googleapis.com/auth/gmail.modify' }))) as unknown as typeof fetch
+      const res = await callbackHandler(new Request(`${ORIGIN}/api/google/callback?code=c&state=${state}`, { headers: { cookie: `${OAUTH_COOKIE}=${getCookie(login, OAUTH_COOKIE)}; ${cookie}` } }), env, google)
+      return res.headers.getSetCookie().filter((c) => !c.startsWith(OAUTH_COOKIE)).map((c) => `${c.split('=')[0]} ${/Max-Age=0/.test(c) ? 'cleared' : 'set'}`)
+    }
+    expect(await signIn(both)).toEqual([`${sessionCookieFor('new@gmail.com')} set`])
+    const full = jar(...Array.from({ length: 8 }, (_, i) => ({ email: `u${i}@gmail.com`, ts: i + 1 })))
+    expect(await signIn(full)).toEqual([`${sessionCookieFor('u0@gmail.com')} cleared`, `${sessionCookieFor('new@gmail.com')} set`])
+  })
+
+  it('refuses a token that belongs to another account', async () => {
+    const f = (async () => new Response(JSON.stringify({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'b@gmail.com' }))) as unknown as typeof fetch
+    await expect(serverTokenSource('a@gmail.com', undefined, f)()).rejects.toMatchObject({ code: 'expired' })
+    expect(await googleSession('a@gmail.com', f)).toBeNull()
+  })
+
+  it('lists the accounts kept on the device', async () => {
+    for (const [kind, email] of [['gmail', 'a@gmail.com'], ['outlook', 'b@outlook.example']] as const) await saveAccount({ id: accountId(kind, email), kind, email, limit: 1, messages: [], syncedAt: 1 })
+    await deleteAccount(accountId('gmail', 'a@gmail.com'))
+    expect(await listAccounts()).toEqual([{ id: 'outlook:b@outlook.example', kind: 'outlook', email: 'b@outlook.example' }])
+    await deleteAccount('outlook:b@outlook.example')
+  })
+})
+
 describe('getting to the map quickly after Google', () => {
   it('asks for consent without a second account choice once the account is known', () => {
     const prompt = (q: string) => new URL(loginHandler(new Request(`${ORIGIN}/api/google/login${q}`), env).headers.get('location')!).searchParams.get('prompt')
@@ -111,12 +167,12 @@ describe('getting to the map quickly after Google', () => {
       calls++
       return new Response(JSON.stringify({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'me@gmail.com', name: null }))
     }) as unknown as typeof fetch
-    const session = (await googleSession(f))!
+    const session = (await googleSession(undefined, f))!
     expect(session.email).toBe('me@gmail.com')
-    expect(await serverTokenSource(f, session)()).toBe('at')
+    expect(await serverTokenSource('me@gmail.com', session, f)()).toBe('at')
     expect(calls).toBe(1)
-    expect(await googleSession((async () => new Response('{}', { status: 401 })) as unknown as typeof fetch)).toBeNull()
-    expect(await googleSession((async () => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).toBeNull()
+    expect(await googleSession(undefined, (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch)).toBeNull()
+    expect(await googleSession(undefined, (async () => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).toBeNull()
   })
 })
 

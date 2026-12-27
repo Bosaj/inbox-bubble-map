@@ -10,6 +10,7 @@ const pca = {
   loginPopup: vi.fn(),
   loginRedirect: vi.fn(),
   handleRedirectPromise: vi.fn(),
+  clearCache: vi.fn(() => Promise.resolve()),
 }
 const create = vi.fn((_: unknown) => Promise.resolve(pca))
 vi.mock('@azure/msal-browser', () => ({ createStandardPublicClientApplication: (c: unknown) => create(c) }))
@@ -83,5 +84,24 @@ describe('Microsoft sign-in', () => {
       expect(errorText(new TypeError('Failed to fetch'), t)).toBe(t.errors.generic)
     }
     expect(m.backFromMicrosoft()).toBe(false)
+  })
+
+  it('keeps several Microsoft accounts apart', async () => {
+    const m = await load()
+    const other = { username: 'Second@outlook.example' }
+    pca.getAllAccounts.mockReturnValue([account, other])
+    pca.acquireTokenSilent.mockImplementation(async ({ account: a }: { account: { username: string } }) => ({ accessToken: `at-${a.username}` }))
+    expect(await m.outlookTokens('cid', 'second@outlook.example')()).toBe('at-Second@outlook.example')
+    await expect(m.outlookTokens('cid', 'third@outlook.example')()).rejects.toMatchObject({ code: 'expired' })
+
+    // adding one always asks which account, even though another is signed in
+    pca.loginPopup.mockResolvedValue({ account: other, accessToken: 'at' })
+    expect((await m.requestOutlookToken('cid')).email).toBe('Second@outlook.example')
+    expect(pca.loginPopup.mock.calls[0]![0]).toMatchObject({ prompt: 'select_account' })
+
+    await m.outlookLogout('cid', 'second@outlook.example')
+    expect(pca.clearCache.mock.calls).toEqual([[{ account: other }]])
+    await m.outlookLogout('cid', 'third@outlook.example') // unknown: nobody is signed out
+    expect(pca.clearCache).toHaveBeenCalledTimes(1)
   })
 })

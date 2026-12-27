@@ -25,6 +25,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The first map waits for 100 messages instead of 200, reading starts before the full list is known, and the first 150 reads are no longer held back to 30 per second.
 - People who had signed in before could be asked to choose their Google account twice.
 - After a deployment the installed app showed the old version for one or more visits. The page now comes from the network, with the stored copy as fallback when offline or after 3 seconds.
+- Menus that open from the header let the text behind them show through on a desktop, and the Arabic header took an extra line on phones.
 - The connect dialog said the token "stays in this tab"; it stays in the browser.
 
 ### Security
@@ -36,6 +37,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Updated vulnerable dependencies (Vite, undici, parse5, ip-address and others).
 
 ### Added
+- **Several accounts at once.** Add Gmail and Outlook accounts from the account menu and switch in one click. Each account keeps its own map, logging out ends only the open one, and the start page lists the accounts kept on the device. Google accounts each have their own sealed session cookie; people who are signed in stay signed in.
+- An account whose sign-in ended keeps its saved map and offers *Sign in again* in the account menu, for Outlook too.
 - Privacy policy in English, French and Arabic (`/privacy.html`), linked from the start screen.
 - Link previews (Open Graph image and tags), canonical URL, `robots.txt` and `sitemap.xml`.
 - Senders in the table can be opened with the keyboard.

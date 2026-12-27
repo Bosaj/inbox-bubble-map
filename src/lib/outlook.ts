@@ -61,16 +61,28 @@ function sessionFor(pca: Pca, account: NonNullable<ReturnType<Pca['getAllAccount
   return { token, getToken, email: account.username, name: account.name || undefined }
 }
 
-/** Silent resume from MSAL's cache (no popup), or null when a sign-in is needed. */
-export async function resumeOutlook(clientId: string): Promise<OutlookSession | null> {
+const accountOf = (pca: Pca, email: string) => pca.getAllAccounts().find((a) => a.username.toLowerCase() === email.toLowerCase())
+
+/** Silent resume of this account from MSAL's cache (no popup), or null when a sign-in is needed. */
+export async function resumeOutlook(clientId: string, email: string): Promise<OutlookSession | null> {
   const pca = await getPca(clientId)
-  const account = pca.getAllAccounts()[0]
+  const account = accountOf(pca, email)
   if (!account) return null
   try {
     const token = (await pca.acquireTokenSilent({ scopes: MS_SCOPES, account })).accessToken
     return sessionFor(pca, account, token)
   } catch {
     return null
+  }
+}
+
+/** Tokens for an account whose map is already open: MSAL loads when the first one is needed. */
+export function outlookTokens(clientId: string, email: string): TokenSource {
+  let session: OutlookSession | null = null
+  return async () => {
+    session ??= await resumeOutlook(clientId, email)
+    if (!session) throw new AuthExpired()
+    return session.getToken()
   }
 }
 
@@ -92,7 +104,7 @@ function signInError(err: unknown): MailError {
 const POPUP_LOST = new Set(['popup_window_error', 'empty_window_error', 'timed_out', 'block_nested_popups'])
 
 /**
- * Sign in with a popup (or silently when MSAL still has a session).
+ * Sign in with a popup; the person picks the account there.
  * Without a usable popup it goes on in this window; the promise then never settles, because the page is left.
  */
 export async function requestOutlookToken(clientId: string, signal?: AbortSignal): Promise<OutlookSession> {
@@ -102,10 +114,6 @@ export async function requestOutlookToken(clientId: string, signal?: AbortSignal
   } catch (err) {
     pcaPromise = null
     throw signInError(err)
-  }
-  if (pca.getAllAccounts().length) {
-    const resumed = await resumeOutlook(clientId)
-    if (resumed) return resumed
   }
   try {
     const result = await pca.loginPopup({ scopes: MS_SCOPES, prompt: 'select_account', overrideInteractionInProgress: true })
@@ -156,10 +164,11 @@ export async function finishOutlookRedirect(clientId: string): Promise<OutlookSe
   }
 }
 
-/** Forget the Microsoft session in this browser (MSAL cache). */
-export async function outlookLogout(clientId: string): Promise<void> {
+/** Forget this Microsoft account in this browser (MSAL cache); others stay signed in. */
+export async function outlookLogout(clientId: string, email: string): Promise<void> {
   const pca = await getPca(clientId)
-  await pca.clearCache().catch(() => undefined)
+  const account = accountOf(pca, email)
+  if (account) await pca.clearCache({ account }).catch(() => undefined)
 }
 
 interface GraphMessage {

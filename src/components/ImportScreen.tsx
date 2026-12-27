@@ -5,6 +5,8 @@ import { Button, num } from './ui'
 import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
 import { ProviderLogo } from './ProviderLogo'
+import { AccountList } from './AccountMenu'
+import type { AccountRef } from '../lib/store'
 
 export interface Progress {
   label: string
@@ -22,6 +24,9 @@ export interface Resume {
 
 interface Props {
   resume?: Resume | null
+  /** Accounts kept on this device, to go back to. */
+  accounts: AccountRef[]
+  onAccount: (a: AccountRef) => void
   onFiles: (files: File[]) => void
   onDemo: () => void
   onProvider: (p: Provider) => void
@@ -73,7 +78,7 @@ export function OpeningScreen({ label, progress, onCancel }: { label: string; pr
   )
 }
 
-export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, error }: Props) {
+export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onProvider, progress, error }: Props) {
   const { t, lang } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
@@ -163,6 +168,12 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                     <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 max-lg:min-h-11 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
                       <Trash2 size={13} /> {t.account.forget}
                     </button>
+                  </div>
+                )}
+                {accounts.length > 0 && (
+                  <div className="mb-4 rounded-[20px] border border-line p-2">
+                    <p className="px-2.5 pb-1 pt-1.5 text-[14px] font-semibold">{t.account.yours}</p>
+                    <AccountList accounts={accounts} onPick={onAccount} />
                   </div>
                 )}
                 <p className="mb-3 text-[14px] font-semibold">{t.connectInbox}</p>

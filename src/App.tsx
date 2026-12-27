@@ -3,8 +3,8 @@ import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as
 import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type Filters, type LayoutMode } from './lib/display'
 import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
-import { fetchViaImap, imapMailbox, type Provider } from './lib/providers'
-import { backFromMicrosoft, fetchOutlookMetadata, finishOutlookRedirect, msClientId, outlookLogout, outlookMailbox, prepareOutlook, redirectToMicrosoft, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
+import { fetchViaImap, imapMailbox, PROVIDERS, type Provider } from './lib/providers'
+import { backFromMicrosoft, fetchOutlookMetadata, finishOutlookRedirect, msClientId, outlookLogout, outlookMailbox, outlookTokens, prepareOutlook, redirectToMicrosoft, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
 import { svgToPng } from './lib/exportImage'
 import { ConnectDialog, type ImapForm } from './components/ConnectDialog'
 import { Insights } from './components/Insights'
@@ -12,9 +12,9 @@ import type { MessageMeta } from './lib/headers'
 import { demoMessages } from './lib/demo'
 import { applyChanges, FIRST_BURST, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
 import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
-import { accountId, deleteAccount, lastAccountId, loadAccount, saveAccount, type CachedAccount } from './lib/store'
+import { accountId, accountRefOf, deleteAccount, lastAccountId, listAccounts, loadAccount, saveAccount, setLastAccount, type AccountRef, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
-import { applyToMessages, cleanSender, demoMailbox, MailError, type MailAction, type Mailbox } from './lib/mailbox'
+import { applyToMessages, AuthExpired, cleanSender, demoMailbox, MailError, type MailAction, type Mailbox } from './lib/mailbox'
 import type { WorkerOut } from './lib/parse.worker'
 import { ImportScreen, OpeningScreen, type Progress } from './components/ImportScreen'
 import { BubbleMap } from './components/BubbleMap'
@@ -81,6 +81,30 @@ function download(name: string, data: string | Blob, type = 'text/plain;charset=
 /** Senders below the size limit that a search may add to the map. */
 const SEARCH_EXTRA = 60
 
+interface OpenAccount extends AccountRef {
+  name?: string
+  mode: 'server' | 'popup'
+  syncedAt: number
+  /** The provider wants a new sign-in; the saved map stays readable. */
+  expired?: boolean
+}
+
+interface Connection {
+  getToken: TokenFn
+  throttle: Throttle
+  historyId?: string
+  limit: number
+  outlookToken?: TokenSource
+  complete?: boolean
+}
+
+interface Opened {
+  account: OpenAccount
+  connection: Connection
+  /** The import that is filling this map. */
+  stream?: AbortController
+}
+
 export default function App() {
   const [theme, cycleTheme] = useTheme()
   const [lang, setLang] = useLang()
@@ -92,6 +116,8 @@ export default function App() {
   messagesRef.current = messages ?? []
   const [source, setSource] = useState<Source>({ kind: 'demo' })
   const [mailbox, setMailbox] = useState<Mailbox | null>(null)
+  const mailboxRef = useRef<Mailbox | null>(null)
+  mailboxRef.current = mailbox
   const [notice, setNotice] = useState<string | null>(null)
   const [groupAction, setGroupAction] = useState<{ action: BulkAction; keys: string[] } | null>(null)
   const [groupBusy, setGroupBusy] = useState(false)
@@ -99,8 +125,15 @@ export default function App() {
   const [stream, setStream] = useState<{ done: number; total: number; eta?: number; all?: boolean } | null>(null)
   const streamRef = useRef<AbortController | null>(null)
   /** Signed-in Gmail account (stays signed in through the server session, or this tab only via a popup token). */
-  const [account, setAccount] = useState<{ id: string; kind: 'gmail' | 'outlook'; email: string; name?: string; mode: 'server' | 'popup'; syncedAt: number } | null>(null)
-  const accountRef = useRef<{ getToken: TokenFn; throttle: Throttle; historyId?: string; limit: number; outlookToken?: TokenSource; complete?: boolean } | null>(null)
+  const [account, setAccount] = useState<OpenAccount | null>(null)
+  /** The open account's connection. Background work holds on to it and stops touching the map once another one is open. */
+  const accountRef = useRef<Connection | null>(null)
+  /** Accounts whose map is kept on this device. */
+  const [saved, setSaved] = useState<AccountRef[]>([])
+  /** Goes up when a map opens or is given up, so a slower one that was asked for earlier stays closed. */
+  const openRun = useRef(0)
+  const syncedOnce = useRef<string | null>(null)
+  const backfillStarted = useRef<string | null>(null)
   const [googleCfg, setGoogleCfg] = useState<GoogleStatus | null>(null)
   const [resume, setResume] = useState<CachedAccount | null>(null)
   const [fromMicrosoft] = useState(() => Boolean(msClientId) && backFromMicrosoft())
@@ -108,7 +141,7 @@ export default function App() {
   const [opening, setOpening] = useState<'map' | 'google' | 'microsoft' | null>(() => {
     if (fromMicrosoft) return 'map'
     const auth = new URLSearchParams(location.search).get('auth')
-    if (auth) return auth === 'google' ? 'map' : null
+    if (auth === 'google') return 'map'
     const last = lastAccountId()
     return last?.startsWith('gmail:') || (last?.startsWith('outlook:') && msClientId) ? 'map' : null
   })
@@ -159,22 +192,63 @@ export default function App() {
     return () => clearTimeout(id)
   }, [notice])
 
-  const load = useCallback((msgs: MessageMeta[], src: Source, box: Mailbox | null = null) => {
+  /** Everything that belongs to one mailbox starts afresh: nothing may carry over to the next account. */
+  const resetMap = useCallback((opened?: Opened) => {
+    openRun.current++
+    if (streamRef.current !== opened?.stream) streamRef.current?.abort()
+    streamRef.current = opened?.stream ?? null
+    accountRef.current = opened?.connection ?? null
+    syncedOnce.current = null
+    backfillStarted.current = null
+    setAccount(opened?.account ?? null)
+    setComplete(Boolean(opened?.connection.complete))
+    setSyncing(false)
+    setStream(null)
+    setConnecting(false)
+    setProgress(null)
+    setError(null)
+    setSelected(null)
+    setPanelOpen(false)
+    setCleanup(new Set())
+    setCleaned(new Set())
+    setMulti(new Set())
+    setPopping(new Set())
+    setQuery('')
+    setFilters(NO_FILTERS)
+    setToast(null)
+    setPinnedCount(0)
+  }, [])
+
+  const load = useCallback((msgs: MessageMeta[], src: Source, box: Mailbox | null = null, opened?: Opened) => {
     if (!msgs.length) {
       setError('noSenders')
       setProgress(null)
       return
     }
+    resetMap(opened)
+    if (opened) setLastAccount(opened.account.id)
+    setResume(null)
     setMessages(msgs)
     setSource(src)
     setMailbox(box)
-    setProgress(null)
-    setError(null)
-    setSelected(null)
-    setCleanup(new Set())
-    setCleaned(new Set())
     setProvider(null)
-  }, [])
+  }, [resetMap])
+
+  /** Back to the start page. Accounts stay signed in and their maps stay on the device. */
+  const closeMap = () => {
+    resetMap()
+    setMailbox(null)
+    setMessages(null)
+  }
+
+  /** A background read of the open account failed. */
+  const readFailed = useCallback(
+    (err: unknown) => {
+      if (err instanceof AuthExpired) setAccount((a) => (a ? { ...a, expired: true } : a))
+      setNotice(t.failed(errorText(err, t)))
+    },
+    [t],
+  )
 
   const onFiles = useCallback(
     (files: File[]) => {
@@ -227,36 +301,41 @@ export default function App() {
       const ctrl = new AbortController()
       streamRef.current = ctrl
       let shown = false
+      const id = accountId('gmail', email)
+      const connection: Connection = { getToken, throttle, limit, complete: false }
+      const show = (msgs: MessageMeta[]) => {
+        shown = true
+        load(msgs, { kind: 'live', name: 'Gmail', count: msgs.length }, box, { account: { id, kind: 'gmail', email, name, mode, syncedAt: Date.now() }, connection, stream: ctrl })
+        syncedOnce.current = id // just read
+      }
       try {
         setProgress({ label: t.readingGmail, done: 0, total: 1, messages: 0 })
         // checkpoint first, so nothing that arrives during the import is missed by the next sync
-        const profile = await gmailProfile(getToken, fetch, throttle)
+        connection.historyId = (await gmailProfile(getToken, fetch, throttle)).historyId
         const all = await fetchGmailMetadata(getToken, {
           limit,
           throttle,
           signal: ctrl.signal,
-          onProgress: (p) => (shown ? setStream(p) : setProgress({ label: t.readingGmail, done: p.done, total: p.total, messages: p.done })),
+          onProgress: (p) => {
+            if (ctrl.signal.aborted) return
+            if (shown) setStream(p)
+            else setProgress({ label: t.readingGmail, done: p.done, total: p.total, messages: p.done })
+          },
           onChunk: (msgs, p) => {
             if (ctrl.signal.aborted) return
             if (!shown) {
-              shown = true
-              load(msgs, { kind: 'live', name: 'Gmail', count: msgs.length }, box)
-              setAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, mode, syncedAt: Date.now() })
+              show(msgs)
               setStream(p)
-              setConnecting(false)
             } else setMessages((prev) => (prev ? [...prev, ...msgs] : msgs))
           },
         })
         if (ctrl.signal.aborted) return
         if (!all.length) throw new MailError('empty')
-        if (!shown) {
-          load(all, { kind: 'live', name: 'Gmail', count: all.length }, box)
-          setAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, mode, syncedAt: Date.now() })
-        }
-        accountRef.current = { getToken, throttle, historyId: profile.historyId, limit, complete: all.length < limit }
-        setComplete(all.length < limit)
+        if (!shown) show(all)
+        connection.complete = all.length < limit
+        setComplete(connection.complete)
         setSource({ kind: 'live', name: 'Gmail', count: all.length })
-        await saveAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, historyId: profile.historyId, limit, messages: all, syncedAt: Date.now() })
+        await saveAccount({ id, kind: 'gmail', email, name, historyId: connection.historyId, limit, complete: connection.complete, messages: messagesRef.current, syncedAt: Date.now() })
       } catch (err) {
         if ((err as Error).name === 'AbortError' || ctrl.signal.aborted) return
         if (shown) setNotice(t.stoppedAt(num(messagesRef.current.length), errorText(err, t)))
@@ -264,14 +343,17 @@ export default function App() {
           setConnectError(errorText(err, t))
           setError(errorText(err, t))
           setProgress(null)
+          if (accountRef.current) readFailed(err)
         }
       } finally {
-        setConnecting(false)
-        setStream(null)
-        if (streamRef.current === ctrl) streamRef.current = null
+        if (streamRef.current === ctrl) {
+          streamRef.current = null
+          setConnecting(false)
+          setStream(null)
+        }
       }
     },
-    [load, t],
+    [load, readFailed, t],
   )
 
   /** Only what changed since the last visit (Gmail history), merged into the cached map. */
@@ -280,43 +362,48 @@ export default function App() {
       const ref = accountRef.current
       const acc = account
       if (!ref || !acc || syncing) return
+      const open = () => accountRef.current === ref
       setSyncing(true)
       try {
         const changes = ref.historyId ? await gmailChanges(ref.getToken, ref.historyId, fetch, ref.throttle) : null
+        if (!open()) return
         if (!changes) {
           // checkpoint expired (about a week without a visit): rebuild from scratch
           await fullGmailImport(acc.email, acc.name, ref.getToken, mailbox!, ref.throttle, ref.limit, acc.mode)
           return
         }
         const fresh = await fetchGmailMessages(ref.getToken, changes.added, { throttle: ref.throttle })
+        if (!open()) return
         ref.historyId = changes.historyId
         setMessages((prev) => (prev ? applyChanges(prev, changes, fresh) : prev))
-        setAccount((a) => (a ? { ...a, syncedAt: Date.now() } : a))
+        setAccount((a) => (a ? { ...a, syncedAt: Date.now(), expired: false } : a))
         if (!quiet || fresh.length) setNotice(fresh.length ? t.account.newMail(num(fresh.length)) : t.account.upToDate)
       } catch (err) {
-        setNotice(t.failed(errorText(err, t)))
+        if (open()) readFailed(err)
       } finally {
-        setSyncing(false)
+        if (open()) setSyncing(false)
       }
     },
-    [account, syncing, fullGmailImport, mailbox, t],
+    [account, syncing, fullGmailImport, mailbox, readFailed, t],
   )
 
   /** Open a Gmail account: cached map first (instant), then sync in the background; or a first full import. */
   const openGmail = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>) => {
+    async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>, known?: CachedAccount | null) => {
+      const run = ++openRun.current
       const id = accountId('gmail', email)
       const throttle = new Throttle(30, FIRST_BURST)
       const box = gmailMailbox({ getToken, reauth, throttle })
-      const cached = await loadAccount(id)
-      setResume(null)
+      const cached = known ?? (await loadAccount(id))
+      if (run !== openRun.current) return
       if (cached?.messages.length) {
-        accountRef.current = { getToken, throttle, historyId: cached.historyId, limit: cached.limit, complete: cached.complete }
-        setComplete(Boolean(cached.complete))
-        load(cached.messages, { kind: 'live', name: 'Gmail', count: cached.messages.length }, box)
-        setAccount({ id, kind: 'gmail', email, name: name ?? cached.name, mode, syncedAt: cached.syncedAt })
+        load(cached.messages, { kind: 'live', name: 'Gmail', count: cached.messages.length }, box, {
+          account: { id, kind: 'gmail', email, name: name ?? cached.name, mode, syncedAt: cached.syncedAt },
+          connection: { getToken, throttle, historyId: cached.historyId, limit: cached.limit, complete: cached.complete },
+        })
         return
       }
+      setResume(null)
       setConnecting(true)
       await fullGmailImport(email, name, getToken, box, throttle, 2000, mode)
     },
@@ -324,7 +411,6 @@ export default function App() {
   )
 
   // background sync right after a cached map opens
-  const syncedOnce = useRef<string | null>(null)
   useEffect(() => {
     if (account?.kind === 'gmail' && mailbox && syncedOnce.current !== account.id && accountRef.current?.historyId) {
       syncedOnce.current = account.id
@@ -334,20 +420,39 @@ export default function App() {
 
   // keep the on-device cache in step with the map (actions, syncs, backfill); while streaming, save after every chunk
   const streaming = stream !== null
-  useEffect(() => {
-    if (!account || !messages || !accountRef.current) return
+  const saveOpen = useCallback(async () => {
     const ref = accountRef.current
-    const id = setTimeout(() => {
-      void saveAccount({ id: account.id, kind: account.kind, email: account.email, name: account.name, historyId: ref.historyId, limit: ref.limit, complete: ref.complete, messages, syncedAt: account.syncedAt })
-    }, streaming ? 2000 : 800)
+    if (!account || !messages || !ref) return
+    await saveAccount({ id: account.id, kind: account.kind, email: account.email, name: account.name, historyId: ref.historyId, limit: ref.limit, complete: ref.complete, messages, syncedAt: account.syncedAt })
+  }, [messages, account])
+  useEffect(() => {
+    const ref = accountRef.current
+    if (!ref) return
+    // a map that was closed meanwhile was saved then, or erased by logging out
+    const id = setTimeout(() => accountRef.current === ref && void saveOpen(), streaming ? 2000 : 800)
     return () => clearTimeout(id)
-  }, [messages, account, streaming])
+  }, [saveOpen, streaming])
+
+  // the account menu and the start page list every account kept here
+  const openId = account?.id
+  useEffect(() => {
+    let live = true
+    void listAccounts().then((list) => live && setSaved(list))
+    return () => {
+      live = false
+    }
+  }, [openId])
+  const accounts = useMemo(() => {
+    const list = [...saved, ...(googleCfg?.accounts ?? []).map((a) => accountRefOf(accountId('gmail', a.email))), ...(account ? [accountRefOf(account.id)] : [])]
+    return [...new Map(list.filter((a) => a.kind === 'gmail' || msClientId).map((a) => [a.id, a])).values()]
+  }, [saved, googleCfg, account])
 
   const startup = useRef({ cancelled: false })
   /** Leave the opening screen by hand when Google or the network is too slow. */
   const cancelOpening = () => {
     startup.current.cancelled = true
-    streamRef.current?.abort()
+    openRun.current++
+    if (!messages) streamRef.current?.abort()
     setOpening(null)
     setConnecting(false)
     setProgress(null)
@@ -360,8 +465,9 @@ export default function App() {
     return () => window.removeEventListener('pageshow', onShow)
   }, [])
 
-  const goToGoogle = (hint?: string) => {
+  const goToGoogle = async (hint?: string) => {
     setOpening('google')
+    await saveOpen()
     startGoogleLogin(hint)
   }
 
@@ -372,9 +478,10 @@ export default function App() {
     const active = () => live && !run.cancelled
     const params = new URLSearchParams(location.search)
     const auth = params.get('auth')
+    let failure: string | null = null
     if (auth) {
       history.replaceState(null, '', location.pathname)
-      if (auth !== 'google') setError(t.authErrors[auth] ?? t.errors.generic!)
+      if (auth !== 'google') setError((failure = t.authErrors[auth] ?? t.errors.generic!))
     }
     void (async () => {
       if (fromMicrosoft) {
@@ -386,30 +493,46 @@ export default function App() {
             return
           }
         } catch (err) {
-          if (active()) setError(errorText(err, t))
+          failure = errorText(err, t)
+          if (!active()) return
         }
       }
       const last = lastAccountId()
+      const lastRef = last ? accountRefOf(last) : null
       // probably signed in: ask for the account and its token at once instead of one after the other
-      const session = auth === 'google' || last?.startsWith('gmail:') ? await googleSession() : null
-      const status = session ? { configured: true, signedIn: true, email: session.email, name: session.name } : await googleStatus()
+      const session = auth === 'google' ? await googleSession() : lastRef?.kind === 'gmail' ? await googleSession(lastRef.email) : null
       if (!active()) return
-      setGoogleCfg(status)
-      if (status.signedIn && status.email) {
-        const email = status.email
-        await openGmail(email, status.name ?? undefined, serverTokenSource(fetch, session ?? undefined), 'server', async () => startGoogleLogin(email))
+      const google = session ? { configured: true, signedIn: true, ...session } : googleStatus()
+      void Promise.resolve(google).then((status) => live && setGoogleCfg(status))
+      const openServerGmail = (email: string, name: string | null) => openGmail(email, name ?? undefined, serverTokenSource(email, session ?? undefined), 'server', async () => startGoogleLogin(email))
+      if (session) {
+        await openServerGmail(session.email, session.name)
         return
       }
-      const cached = last ? await loadAccount(last) : null
-      if (active() && cached?.kind === 'outlook' && msClientId) {
-        const session = await resumeOutlook(msClientId).catch(() => null)
-        if (active() && session && accountId('outlook', session.email) === cached.id) {
-          await openOutlook(session.email, session.name, session.getToken)
+      if (lastRef?.kind === 'outlook' && msClientId) {
+        const outlook = await resumeOutlook(msClientId, lastRef.email).catch(() => null)
+        if (!active()) return
+        if (outlook) {
+          await openOutlook(outlook.email, outlook.name, outlook.getToken)
           return
         }
       }
+      const status = await google
+      if (!active()) return
+      // the account that was open last, never another one in its place
+      const known = auth === 'google' || !lastRef ? status : status.accounts?.find((a) => lastRef.kind === 'gmail' && a.email.toLowerCase() === lastRef.email)
+      if (known?.email) {
+        await openServerGmail(known.email, known.name)
+        return
+      }
+      const cached = last ? await loadAccount(last) : null
       if (active() && cached) setResume(cached)
-    })().finally(() => active() && setOpening(null))
+    })().finally(() => {
+      if (!active()) return
+      setOpening(null)
+      if (failure && accountRef.current) setNotice(failure)
+      else if (failure) setError(failure)
+    })
     return () => {
       live = false
     }
@@ -463,7 +586,7 @@ export default function App() {
     streamRef.current = ctrl
     try {
       if (acc.kind === 'outlook' && ref.outlookToken) {
-        const all = await fetchOutlookMetadata(await ref.outlookToken(), { limit: Number.POSITIVE_INFINITY, onProgress: (p) => setStream({ done: p.done, total: 0, all: true }) })
+        const all = await fetchOutlookMetadata(await ref.outlookToken(), { limit: Number.POSITIVE_INFINITY, onProgress: (p) => !ctrl.signal.aborted && setStream({ done: p.done, total: 0, all: true }) })
         if (ctrl.signal.aborted) return
         setMessages(all)
         ref.limit = all.length
@@ -479,13 +602,14 @@ export default function App() {
           signal: ctrl.signal,
           chunkEvery: 3000,
           onProgress: (p) => {
+            if (ctrl.signal.aborted) return
             // re-render at most twice a second, not once per message
             if (Date.now() - lastTick < 500 && p.done < missing.length) return
             lastTick = Date.now()
             const rate = p.done / Math.max(1, (Date.now() - started) / 1000)
             setStream({ done: ids.length - missing.length + p.done, total: ids.length, eta: p.done > 30 ? (missing.length - p.done) / rate / 60 : undefined, all: true })
           },
-          onChunk: (msgs) => setMessages((prev) => (prev ? [...prev, ...msgs] : msgs)),
+          onChunk: (msgs) => !ctrl.signal.aborted && setMessages((prev) => (prev ? [...prev, ...msgs] : msgs)),
         })
         if (ctrl.signal.aborted) return
         ref.limit = ids.length
@@ -496,19 +620,18 @@ export default function App() {
       setAccount((a) => (a ? { ...a, syncedAt: Date.now() } : a))
       setNotice(t.account.allLoaded(num(messagesRef.current.length)))
     } catch (err) {
-      if ((err as Error).name !== 'AbortError' && !ctrl.signal.aborted) setNotice(t.failed(errorText(err, t)))
+      if ((err as Error).name !== 'AbortError' && !ctrl.signal.aborted) readFailed(err)
     } finally {
       if (streamRef.current === ctrl) {
         streamRef.current = null
         setStream(null)
       }
     }
-  }, [account, syncing, t])
+  }, [account, syncing, readFailed, t])
 
   // after the first screen of mail (or a cached map and its sync), keep loading the rest
-  const backfillStarted = useRef<string | null>(null)
   useEffect(() => {
-    if (!account || !mailbox || syncing || stream || complete || connecting) return
+    if (!account || account.expired || !mailbox || syncing || stream || complete || connecting) return
     if (backfillStarted.current === account.id) return
     backfillStarted.current = account.id
     const id = setTimeout(() => void backfill(), 1500)
@@ -520,82 +643,123 @@ export default function App() {
     void backfill()
   }
 
-  /** Log out: revoke Google's grant, erase this mailbox from the device, back to the start screen. */
-  const logout = async () => {
-    streamRef.current?.abort()
-    if (account?.kind === 'outlook' && msClientId) await outlookLogout(msClientId)
-    else if (account?.mode === 'server') await googleLogout()
-    if (account) await deleteAccount(account.id)
-    accountRef.current = null
-    syncedOnce.current = null
-    backfillStarted.current = null
-    setComplete(false)
-    setOpening(null)
-    setAccount(null)
-    setStream(null)
-    setMailbox(null)
-    setMessages(null)
-    setGoogleCfg((c) => (c ? { ...c, signedIn: false, email: null, name: null } : c))
-  }
-
-  /** Outlook: newest `limit` messages from Graph (fast pages of 250), streamed into the map and cached. */
-  const fetchOutlookInto = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenSource, limit: number, replace: boolean) => {
-      const token = await getToken()
-      const msgs = await fetchOutlookMetadata(token, { limit, onProgress: (p) => (replace ? setStream(Number.isFinite(limit) ? p : { done: p.done, total: 0, all: true }) : setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done })) })
-      if (!msgs.length) throw new MailError('empty')
-      const id = accountId('outlook', email)
-      const box = outlookMailbox(getToken)
-      const complete = msgs.length < limit
-      const kept = complete ? msgs.length : limit
-      accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit: kept, outlookToken: getToken, complete }
-      setComplete(complete)
-      if (replace) setMessages(msgs)
-      else load(msgs, { kind: 'live', name: 'Outlook', count: msgs.length }, box)
-      setAccount({ id, kind: 'outlook', email, name, mode: 'server', syncedAt: Date.now() })
-      setSource({ kind: 'live', name: 'Outlook', count: msgs.length })
-      await saveAccount({ id, kind: 'outlook', email, name, limit: kept, complete, messages: msgs, syncedAt: Date.now() })
-      return msgs.length
+  /** Outlook has no list of changes to ask for: read the open mailbox again. */
+  const syncOutlook = useCallback(
+    async (quiet = false) => {
+      const ref = accountRef.current
+      if (!ref?.outlookToken) return
+      const open = () => accountRef.current === ref
+      // a complete mailbox is read in full again; stopping at the old size would count as incomplete and load everything twice
+      const limit = ref.complete ? Number.POSITIVE_INFINITY : ref.limit
+      setSyncing(true)
+      try {
+        const msgs = await fetchOutlookMetadata(await ref.outlookToken(), { limit, onProgress: (p) => open() && setStream(Number.isFinite(limit) ? p : { done: p.done, total: 0, all: true }) })
+        if (!open()) return
+        if (!msgs.length) throw new MailError('empty')
+        ref.complete = msgs.length < limit
+        if (ref.complete) ref.limit = msgs.length
+        setComplete(ref.complete)
+        setMessages(msgs)
+        setSource({ kind: 'live', name: 'Outlook', count: msgs.length })
+        setAccount((a) => (a ? { ...a, syncedAt: Date.now(), expired: false } : a))
+        if (!quiet) setNotice(t.account.upToDate)
+      } catch (err) {
+        if (open()) readFailed(err)
+      } finally {
+        if (open()) {
+          setSyncing(false)
+          setStream(null)
+        }
+      }
     },
-    [load, t],
+    [readFailed, t],
   )
 
   /** Open an Outlook account: cached map first, then a fresh read in the background. */
   const openOutlook = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenSource) => {
+    async (email: string, name: string | undefined, getToken: TokenSource, known?: CachedAccount | null) => {
+      const run = ++openRun.current
       const id = accountId('outlook', email)
-      const cached = await loadAccount(id)
-      setResume(null)
+      const cached = known ?? (await loadAccount(id))
+      if (run !== openRun.current) return
+      const box: Mailbox = { ...outlookMailbox(getToken), reauth: () => redirectToMicrosoft(msClientId!, email) }
+      const show = (messages: MessageMeta[], limit: number, complete: boolean | undefined, syncedAt: number) =>
+        load(messages, { kind: 'live', name: 'Outlook', count: messages.length }, box, {
+          account: { id, kind: 'outlook', email, name: name ?? cached?.name, mode: 'server', syncedAt },
+          connection: { getToken: async () => getToken(), throttle: new Throttle(30), limit, outlookToken: getToken, complete },
+        })
       if (cached?.messages.length) {
-        accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit: cached.limit, outlookToken: getToken, complete: cached.complete }
-        setComplete(Boolean(cached.complete))
-        load(cached.messages, { kind: 'live', name: 'Outlook', count: cached.messages.length }, outlookMailbox(getToken))
-        setAccount({ id, kind: 'outlook', email, name: name ?? cached.name, mode: 'server', syncedAt: cached.syncedAt })
-        setSyncing(true)
-        try {
-          // a complete mailbox is read in full again; stopping at the old size would count as incomplete and load everything twice
-          await fetchOutlookInto(email, name, getToken, cached.complete ? Number.POSITIVE_INFINITY : cached.limit, true)
-        } catch (err) {
-          setNotice(t.failed(errorText(err, t)))
-        } finally {
-          setSyncing(false)
-          setStream(null)
-        }
+        show(cached.messages, cached.limit, cached.complete, cached.syncedAt)
+        await syncOutlook(true)
         return
       }
+      setResume(null)
       setConnecting(true)
       try {
-        await fetchOutlookInto(email, name, getToken, 2000, false)
+        const limit = 2000
+        const msgs = await fetchOutlookMetadata(await getToken(), { limit, onProgress: (p) => run === openRun.current && setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done }) })
+        if (run !== openRun.current) return
+        if (!msgs.length) throw new MailError('empty')
+        const all = msgs.length < limit
+        show(msgs, all ? msgs.length : limit, all, Date.now())
       } catch (err) {
+        if (run !== openRun.current) return
         setConnectError(errorText(err, t))
         setError(errorText(err, t))
         setProgress(null)
-      } finally {
         setConnecting(false)
       }
     },
-    [load, fetchOutlookInto, t],
+    [load, syncOutlook, t],
   )
+
+  /** One click: the other account's map opens from this device, then syncs. */
+  const switchTo = async (to: AccountRef) => {
+    await saveOpen()
+    if (to.kind === 'gmail' && googleCfg && !googleCfg.configured) {
+      void onGoogle?.(2000, to.email)
+      return
+    }
+    const cached = await loadAccount(to.id)
+    if (!cached?.messages.length) {
+      closeMap()
+      setOpening('map')
+    }
+    if (to.kind === 'gmail') await openGmail(to.email, undefined, serverTokenSource(to.email), 'server', async () => startGoogleLogin(to.email), cached)
+    else if (msClientId) await openOutlook(to.email, undefined, outlookTokens(msClientId, to.email), cached)
+    setOpening((o) => (o === 'map' ? null : o))
+  }
+
+  /** Log out of the open account only: end its access, erase its mailbox from the device, then open the next account. */
+  const logout = async () => {
+    if (!account) return
+    const gone = account
+    const next = accounts.find((a) => a.id !== gone.id && (a.kind === 'outlook' || googleCfg?.configured))
+    streamRef.current?.abort()
+    accountRef.current = null // nothing may save this mailbox again
+    if (gone.kind === 'outlook' && msClientId) await outlookLogout(msClientId, gone.email)
+    else if (gone.mode === 'server') await googleLogout(gone.email)
+    await deleteAccount(gone.id)
+    setSaved((list) => list.filter((a) => a.id !== gone.id))
+    if (gone.kind === 'gmail')
+      setGoogleCfg((c) => {
+        const left = (c?.accounts ?? []).filter((a) => a.email.toLowerCase() !== gone.email.toLowerCase())
+        return c && { ...c, signedIn: left.length > 0, email: left[0]?.email ?? null, name: left[0]?.name ?? null, accounts: left }
+      })
+    if (next) {
+      setNotice(t.account.loggedOut(gone.email))
+      await switchTo(next)
+    } else {
+      setOpening(null)
+      closeMap()
+    }
+  }
+
+  const pickProvider = (p: Provider) => {
+    setConnectError(null)
+    setProvider(p)
+    if (p.id === 'outlook' && msClientId) prepareOutlook(msClientId)
+  }
 
   const popupRef = useRef<AbortController | null>(null)
   const [popupOpen, setPopupOpen] = useState(false)
@@ -631,6 +795,7 @@ export default function App() {
     setConnectError(null)
     setOpening('microsoft')
     try {
+      await saveOpen()
       await redirectToMicrosoft(msClientId!, email)
     } catch (err) {
       setOpening(null)
@@ -681,6 +846,7 @@ export default function App() {
     setSelected(null)
     setPopping((p) => new Set(p).add(key))
     setTimeout(() => {
+      if (mailboxRef.current !== mailbox) return // another account is open now
       setPopping((p) => {
         const n = new Set(p)
         n.delete(key)
@@ -693,6 +859,8 @@ export default function App() {
   /** After the provider confirmed an action: update the loaded headers, pop emptied senders. */
   const onApplied = (key: string, label: string, action: MailAction, emails: string[], count: number, ids?: string[]) => {
     setNotice(t.doneAction(action, num(count)))
+    // finished after a switch: the other account's mail is not touched, and this one learns of it on its next sync
+    if (mailboxRef.current !== mailbox) return
     const removes = action === 'archive' || action === 'trash' || action === 'spam'
     if (ids || !removes) {
       setMessages((prev) => (prev ? applyToMessages(prev, emails, action, ids ? new Set(ids) : undefined) : prev))
@@ -702,6 +870,7 @@ export default function App() {
     setSelected((sel) => (sel === key ? null : sel))
     setPopping((p) => new Set(p).add(key))
     setTimeout(() => {
+      if (mailboxRef.current !== mailbox) return
       setPopping((p) => {
         const n = new Set(p)
         n.delete(key)
@@ -787,7 +956,24 @@ export default function App() {
       return next
     })
 
-  if (!messages && (opening || (connecting && !provider))) {
+  const connectDialog = (
+    <ConnectDialog
+      staySignedIn={Boolean(googleCfg?.configured)}
+      provider={provider}
+      onClose={() => {
+        if (popupOpen) leavePopup()
+        if (popupOpen || !connecting) setProvider(null)
+      }}
+      onImap={onImap}
+      onGoogle={onGoogle}
+      onMicrosoft={onMicrosoft}
+      onMicrosoftHere={popupOpen ? () => void goToMicrosoft() : undefined}
+      busy={connecting}
+      error={connectError ?? (connecting && progress ? `${progress.label} ${progress.messages ? t.soFar(num(progress.messages)) : ''}` : null)}
+    />
+  )
+
+  if (opening === 'google' || opening === 'microsoft' || (!messages && (opening || (connecting && !provider)))) {
     return (
       <I18nContext.Provider value={i18n}>
         <OpeningScreen label={t.opening[opening ?? 'map']} progress={progress} onCancel={cancelOpening} />
@@ -809,33 +995,19 @@ export default function App() {
                   onContinue: () => (resume.kind === 'outlook' ? msClientId && void goToMicrosoft(resume.email) : googleCfg?.configured ? goToGoogle(resume.email) : onGoogle?.(resume.limit, resume.email)),
                   onForget: async () => {
                     await deleteAccount(resume.id)
+                    setSaved((list) => list.filter((a) => a.id !== resume.id))
                     setResume(null)
                   },
                 }
               : null
           }
-          onProvider={(p) => {
-            setConnectError(null)
-            setProvider(p)
-            if (p.id === 'outlook' && msClientId) prepareOutlook(msClientId)
-          }}
+          accounts={accounts.filter((a) => a.id !== resume?.id)}
+          onAccount={(a) => void switchTo(a)}
+          onProvider={pickProvider}
           progress={connecting ? null : progress}
           error={error === 'noSenders' ? t.noSenders : error}
         />
-        <ConnectDialog
-          staySignedIn={Boolean(googleCfg?.configured)}
-          provider={provider}
-          onClose={() => {
-            if (popupOpen) leavePopup()
-            if (popupOpen || !connecting) setProvider(null)
-          }}
-          onImap={onImap}
-          onGoogle={onGoogle}
-          onMicrosoft={onMicrosoft}
-          onMicrosoftHere={popupOpen ? () => void goToMicrosoft() : undefined}
-          busy={connecting}
-          error={connectError ?? (connecting && progress ? `${progress.label} ${progress.messages ? t.soFar(num(progress.messages)) : ''}` : null)}
-        />
+        {connectDialog}
       </I18nContext.Provider>
     )
   }
@@ -936,7 +1108,7 @@ export default function App() {
         <div className="flex min-w-0 items-center gap-3 max-sm:gap-2.5">
           <img src="/favicon.svg" alt="" className="size-9 rounded-xl max-sm:size-8" />
           <div className="min-w-0">
-            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px]">
+            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px] max-sm:rtl:text-[16px]">
               {t.brand.before}
               <em className="text-accent">{t.brand.em}</em>
               {t.brand.after}
@@ -989,29 +1161,26 @@ export default function App() {
             )}
           </div>
           {account ? (
-            <AccountMenu email={account.email} name={account.name} syncedAt={account.syncedAt} staySignedIn={account.mode === 'server'} busy={syncing || Boolean(stream)} complete={complete} onSync={() => {
-                if (account.kind === 'outlook' && accountRef.current?.outlookToken) {
-                  const getToken = accountRef.current.outlookToken
-                  setSyncing(true)
-                  void fetchOutlookInto(account.email, account.name, getToken, complete ? Number.POSITIVE_INFINITY : accountRef.current.limit, true)
-                    .then(() => setNotice(t.account.upToDate))
-                    .catch((err) => setNotice(t.failed(errorText(err, t))))
-                    .finally(() => {
-                      setSyncing(false)
-                      setStream(null)
-                    })
-                } else void syncGmail()
-              }} onOlder={() => void loadOlder()} onLogout={() => void logout()} />
+            <AccountMenu
+              account={account}
+              others={accounts.filter((a) => a.id !== account.id)}
+              busy={syncing || Boolean(stream)}
+              complete={complete}
+              onSync={() => void (account.kind === 'outlook' ? syncOutlook() : syncGmail())}
+              onOlder={loadOlder}
+              onSignIn={() => void (account.kind === 'outlook' ? goToMicrosoft(account.email) : googleCfg?.configured ? goToGoogle(account.email) : onGoogle?.(2000, account.email))}
+              onSwitch={(a) => void switchTo(a)}
+              onAdd={(id) => {
+                if (id === 'other') void saveOpen().then(closeMap)
+                else pickProvider(PROVIDERS.find((p) => p.id === id)!)
+              }}
+              onLogout={() => void logout()}
+            />
           ) : (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                streamRef.current?.abort()
-                setStream(null)
-                setMessages(null)
-                setMailbox(null)
-              }}
+              onClick={closeMap}
               title={t.newImportHint}
             >
               <RotateCcw size={16} /> <span className="max-sm:sr-only">{t.newImport}</span>
@@ -1166,6 +1335,7 @@ export default function App() {
           {view === 'map' ? (
             <>
               <BubbleMap
+                key={account?.id}
                 senders={shown}
                 selected={selected}
                 onSelect={select}
@@ -1327,6 +1497,7 @@ export default function App() {
         onConfirm={runGroup}
         onClose={() => setGroupAction(null)}
       />
+      {connectDialog}
     </div>
     </LogosContext.Provider>
     </I18nContext.Provider>

@@ -5,14 +5,24 @@
  */
 import { AuthExpired } from './mailbox'
 
+export interface GoogleAccount {
+  email: string
+  name: string | null
+}
+
 export interface GoogleStatus {
   configured: boolean
   signedIn: boolean
   email: string | null
   name: string | null
+  /** Every Google account signed in on this browser. */
+  accounts?: GoogleAccount[]
 }
 
 const BASE = '/api/google'
+/** Names the account in a header: addresses in URLs end up in logs. */
+const about = (email?: string): RequestInit => ({ credentials: 'same-origin', headers: email ? { 'x-google-account': encodeURIComponent(email) } : {} })
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 export async function googleStatus(f: typeof fetch = fetch): Promise<GoogleStatus> {
   try {
@@ -37,21 +47,22 @@ interface AccessToken {
 export interface GoogleSession extends AccessToken {
   email: string
   name: string | null
+  accounts?: GoogleAccount[]
 }
 
-/** Who is signed in and a first access token, in one request. Null when nobody is. */
-export async function googleSession(f: typeof fetch = fetch): Promise<GoogleSession | null> {
+/** A first access token for this account (or the latest sign-in), in one request. Null when it isn't signed in. */
+export async function googleSession(email?: string, f: typeof fetch = fetch): Promise<GoogleSession | null> {
   try {
-    const res = await f(`${BASE}/session`, { method: 'POST', credentials: 'same-origin' })
+    const res = await f(`${BASE}/session`, { method: 'POST', ...about(email) })
     const data = res.ok ? ((await res.json()) as GoogleSession) : null
-    return data?.accessToken && data.email ? data : null
+    return data?.accessToken && data.email && (!email || same(data.email, email)) ? data : null
   } catch {
     return null
   }
 }
 
-/** Token source with an in-memory cache; the server refreshes behind the scenes. */
-export function serverTokenSource(f: typeof fetch = fetch, first?: AccessToken): (force?: boolean) => Promise<string> {
+/** Token source for one account, with an in-memory cache; the server refreshes behind the scenes. */
+export function serverTokenSource(email: string, first?: AccessToken, f: typeof fetch = fetch): (force?: boolean) => Promise<string> {
   let token: string | null = first?.accessToken ?? null
   let exp = first?.expiresAt ?? 0
   let pending: Promise<string> | null = null
@@ -59,10 +70,11 @@ export function serverTokenSource(f: typeof fetch = fetch, first?: AccessToken):
     if (!force && token && exp - Date.now() > 60_000) return token
     pending ??= (async () => {
       try {
-        const res = await f(`${BASE}/session`, { method: 'POST', credentials: 'same-origin' })
+        const res = await f(`${BASE}/session`, { method: 'POST', ...about(email) })
         if (res.status === 401) throw new AuthExpired()
         if (!res.ok) throw new Error(`Session ${res.status}`)
-        const data = (await res.json()) as AccessToken
+        const data = (await res.json()) as GoogleSession
+        if (!same(data.email, email)) throw new AuthExpired() // never act on another account's mailbox
         token = data.accessToken
         exp = data.expiresAt
         return token
@@ -74,7 +86,7 @@ export function serverTokenSource(f: typeof fetch = fetch, first?: AccessToken):
   }
 }
 
-/** Revoke Google's grant and clear the session cookie. */
-export async function googleLogout(f: typeof fetch = fetch): Promise<void> {
-  await f(`${BASE}/session`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined)
+/** Revoke Google's grant for this account and clear its session cookie. */
+export async function googleLogout(email: string, f: typeof fetch = fetch): Promise<void> {
+  await f(`${BASE}/session`, { method: 'DELETE', ...about(email) }).catch(() => undefined)
 }
