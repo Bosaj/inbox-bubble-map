@@ -78,7 +78,9 @@ export default defineConfig({
         // The stored copy answers only when the network is down or takes longer than 3 seconds.
         navigateFallback: null,
         directoryIndex: null as unknown as string,
-        navigationPreload: true,
+        // No navigation preload: the browser would also request the pages this worker leaves alone, so Google's
+        // one-time sign-in code was used twice and the sign-in reported as failed.
+        navigationPreload: false,
         runtimeCaching: [
           {
             urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html'),
