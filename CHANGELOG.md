@@ -37,6 +37,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Senders in the table can be opened with the keyboard.
 - The Gmail dialog explains what to do when Google blocks the sign-in.
 - The Gmail dialog says that Google sign-in is in testing and open to invited testers only, and points everyone else to the demo inbox or Outlook.
+- A line on the start page and the privacy page that credits the owners of the names and logos.
 - Logos of the mail services on the start screen, bundled with the app (`docs/BRAND-ASSETS.md`).
 - Sender logos in the list, the table and the sender panel. Personal addresses show initials and a small provider badge.
 

@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { saveAccount } from './lib/store'
+import { STRINGS } from './i18n'
 import { demoMessages } from './lib/demo'
+import privacyPage from '../public/privacy.html?raw'
 
 beforeEach(() => {
   localStorage.clear()
@@ -116,6 +118,13 @@ describe('App', () => {
     release()
     expect(await screen.findByRole('img', { name: /Bubble map of 1 sender/ })).toBeInTheDocument()
     expect(location.search).toBe('')
+  })
+
+  it('credits the trademark owners on the start page and the privacy page, in every language', () => {
+    render(<App />)
+    expect(within(screen.getByRole('contentinfo')).getByText(STRINGS.en.trademarks)).toBeInTheDocument()
+    const page = new DOMParser().parseFromString(privacyPage, 'text/html')
+    for (const lang of ['en', 'fr', 'ar'] as const) expect(page.getElementById(lang)?.textContent).toContain(STRINGS[lang].trademarks)
   })
 
   it('returns to the start page with the reason when Google refuses', async () => {

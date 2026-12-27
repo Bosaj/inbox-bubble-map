@@ -97,7 +97,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
         <InstallButton />
         <LangSwitch />
       </div>
-      <main className="mx-auto grid min-h-dvh max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:py-12">
+      <main className="mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:py-12">
         <section className="enter lg:self-end">
           <div className="mb-6 flex items-center gap-3">
             <span className="size-12">
@@ -244,6 +244,9 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
           </div>
         </section>
       </main>
+      <footer className="mx-auto flex min-h-[4.5rem] max-w-5xl items-center justify-center px-5 pb-4 text-center text-[12px] leading-relaxed text-ink-2">
+        <p>{t.trademarks}</p>
+      </footer>
     </div>
   )
 }
