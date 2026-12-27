@@ -48,7 +48,7 @@ Outlook.com switched off IMAP app passwords in September 2024, which is why Outl
 
 ## Features
 
-- **Premium look.** Geist and Instrument Serif type, an aurora background, glass panels, and glossy 3D bubbles with depth. Each company bubble carries its **logo** on a white plate; people get initials.
+- **Premium look.** Geist and Instrument Serif type, an aurora background, glass panels, and glossy 3D bubbles with depth. Each company bubble carries its **logo** on a white plate. Personal addresses (Gmail, Yahoo, Outlook, iCloud…) get the person's initials with a small provider badge.
 - **Logos without leaking who emails you.** Icons load through this site's `/api/logo` proxy (cached 30 days at the CDN, fixed icon sources only), so no icon service ever sees your sender list tied to your IP. Logos can be switched off in *Display*.
 - **Colour classes.** Colour by type, unread rate (sequential), last seen (sequential) or "can unsubscribe", each with a matching legend.
 - **Filters.** Only unsubscribable, minimum unread %, minimum messages, last wrote within, and Gmail tab, with an active-filter count and a reset.
@@ -112,7 +112,7 @@ src/lib/layout.ts       scales + shared d3-force setup (static layout for tests 
 src/components/         BubbleMap (physics, pins, lasso, group drag), MapControls, MailUI (messages, reader, bulk actions, unsubscribe), LangSwitch, ConnectDialog, Insights…
 ```
 
-98 Vitest tests cover colour modes, filters, selection presets, the logo proxy, header decoding, chunk-independent mbox parsing, aggregation and insights, exports, the layout, the Gmail and Graph clients (paging, retries, body decoding, batchModify / trash / $batch moves, throttled batch items, skipped folders, expired tokens), the IMAP relay (validation, SSRF, rate limits, origin check, special-use folders, exact senders, refused moves), the unsubscribe relay (URL checks, pinning, private targets, origin, rate limit), the reader CSP, the response headers in `vercel.json`, the demo mailbox, translations (every key in all three languages) and the app flows (read a message, archive a sender, switch to Arabic). `GREENMAIL=1 npm test` also runs the relay's real imapflow code (list, open, mark read, move to Trash/Archive) against a local GreenMail IMAP server, and `DOVECOT=1` checks sender matching against Dovecot (the Docker commands are at the top of `src/lib/imap.e2e.test.ts`).
+105 Vitest tests cover colour modes, filters, selection presets, the logo proxy, header decoding, chunk-independent mbox parsing, aggregation and insights, exports, the layout, the Gmail and Graph clients (paging, retries, body decoding, batchModify / trash / $batch moves, throttled batch items, skipped folders, expired tokens), the IMAP relay (validation, SSRF, rate limits, origin check, special-use folders, exact senders, refused moves), the unsubscribe relay (URL checks, pinning, private targets, origin, rate limit), the reader CSP, the response headers in `vercel.json`, the demo mailbox, translations (every key in all three languages) and the app flows (read a message, archive a sender, switch to Arabic). `GREENMAIL=1 npm test` also runs the relay's real imapflow code (list, open, mark read, move to Trash/Archive) against a local GreenMail IMAP server, and `DOVECOT=1` checks sender matching against Dovecot (the Docker commands are at the top of `src/lib/imap.e2e.test.ts`).
 
 ## Getting started
 

@@ -13,6 +13,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Google Takeout imports leave out sent mail, drafts, chats, spam and trash, and decode label lists written in other languages. IMAP maps leave out your own address.
 - Google sign-in answers with a clear error when Google can't be reached, instead of a server error.
 - The map's ring labels, "You" and the page title follow the chosen language.
+- Most bubbles had no logo: small bubbles drew nothing, and one sender with thousands of messages shrank all others below that size. Bubbles now start at a readable size, every bubble shows a logo or initials, and people who write from a company address show the company's logo.
+- A logo source that timed out was remembered as "no logo" for a week. Now it is asked again.
+- On phones and tablets the Filters, Display and Select menus were cut off and part of the toolbar was off-screen. See *Changed*.
+- A sender opened from a scrolled list started halfway down.
 - The connect dialog said the token "stays in this tab"; it stays in the browser.
 
 ### Security
@@ -28,8 +32,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Link previews (Open Graph image and tags), canonical URL, `robots.txt` and `sitemap.xml`.
 - Senders in the table can be opened with the keyboard.
 - The Gmail dialog explains what to do when Google blocks the sign-in.
+- The Gmail dialog says that Google sign-in is in testing and open to invited testers only, and points everyone else to the demo inbox or Outlook.
+- Sender logos in the list, the table and the sender panel. Personal addresses show initials and a small provider badge.
 
 ### Changed
+- New layout below 1024 px: menus and the sender panel are bottom sheets, all controls fit without sideways scrolling, and touch targets are at least 44 px. Tapping next to a small bubble opens it. Works right-to-left.
+- `/api/logo` asks Google's icon service first (larger icons) and DuckDuckGo second.
 - `package.json` and the README badge now name the proprietary license that `LICENSE` already states.
 - The repository checks test real facts (one version, one license, working links, documented environment variables) instead of only that files exist.
 
