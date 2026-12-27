@@ -1,4 +1,5 @@
 import type { Category, Sender } from './aggregate'
+import { isPersonalMail, rootDomain } from './headers'
 
 export type ColorBy = 'type' | 'unread' | 'recency' | 'unsub'
 export type LayoutMode = 'orbit' | 'clusters' | 'free'
@@ -32,16 +33,23 @@ export function fillFor(s: Sender, by: ColorBy, ctx: { now: number; maxDays: num
   }
 }
 
-const FREEMAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|proton|protonmail|aol|gmx|menara)\./
 const RESERVED_TLD = /\.(example|test|invalid|localhost|local)$/
 
-/** Domain to fetch a company logo for, or null (people, personal mail, fictional demo domains). */
+/** Domain to fetch a company logo for, or null (personal mail, fictional demo domains). */
 export function logoDomain(s: Sender): string | null {
-  if (s.category === 'people') return null
   const d = s.domain.toLowerCase()
-  if (FREEMAIL.test(d) || RESERVED_TLD.test(d) || !d.includes('.')) return null
+  if (isPersonalMail(d) || RESERVED_TLD.test(d) || !d.includes('.')) return null
   return d
 }
+
+/** Mail provider of a personal address, for the small badge next to the initials; null for companies. */
+export function providerDomain(s: Sender): string | null {
+  const root = rootDomain(s.domain.toLowerCase())
+  return isPersonalMail(root) ? root.replace(/^googlemail\./, 'gmail.') : null
+}
+
+/** Always our own proxy, so the visitor's browser never tells an icon service who writes to them. */
+export const logoUrl = (domain: string) => `/api/logo?d=${encodeURIComponent(domain)}`
 
 export function initials(label: string): string {
   const words = label

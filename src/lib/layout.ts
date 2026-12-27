@@ -30,7 +30,10 @@ export const DAY = 86_400_000
 // Sector each group drifts towards, so the three groups read as regions of the map.
 export const SECTOR: Record<Category, number> = { bulk: -Math.PI / 2 - 0.5, automated: Math.PI / 6, people: (5 * Math.PI) / 6 }
 
-/** Area ∝ message count, distance from "you" ∝ log(days since last message). */
+// Smallest bubble that still shows a readable logo or initials.
+const R_MIN = 19
+
+/** Bigger = more messages, distance from "you" ∝ log(days since last message). */
 export function makeScale(senders: Sender[], size: number, now: number = Math.max(0, ...senders.map((s) => s.last))): Scale {
   const half = size / 2
   const centerR = Math.max(22, size * 0.04)
@@ -41,10 +44,11 @@ export function makeScale(senders: Sender[], size: number, now: number = Math.ma
 
   const maxCount = Math.max(1, ...senders.map((s) => s.count))
   const area = Math.PI * (outer ** 2 - inner ** 2) * 0.42 // keep total bubble area comfortably below the disc
-  const totalSqrt = senders.reduce((n, s) => n + s.count / maxCount, 0) || 1
-  const rMax = Math.min(size * 0.09, Math.sqrt(area / (Math.PI * totalSqrt)))
-  const rMin = Math.min(5, rMax)
-  const radiusFor = (count: number) => Math.max(rMin, rMax * Math.sqrt(count / maxCount))
+  // start from a readable minimum, so one huge sender doesn't shrink everyone else to dots
+  const raw = (count: number) => R_MIN + (size * 0.09 - R_MIN) * Math.sqrt(count / maxCount)
+  const total = senders.reduce((n, s) => n + Math.PI * raw(s.count) ** 2, 0) || 1
+  const fit = Math.min(1, Math.sqrt(area / total))
+  const radiusFor = (count: number) => raw(count) * fit
 
   const rings = [7, 30, 365].filter((d) => d < maxDays).map((days) => ({ days, radius: ringFor(days) }))
   return { ringFor, radiusFor, rings, centerR, now }

@@ -1,4 +1,4 @@
-import { domainOf, rootDomain, type MessageMeta } from './headers'
+import { domainOf, isPersonalMail, rootDomain, type MessageMeta } from './headers'
 
 /** Three groups only: the bubble map is an all-pairs chart, and only three hues stay distinguishable for every reader. */
 export type Category = 'bulk' | 'automated' | 'people'
@@ -25,7 +25,6 @@ export interface Sender {
 }
 
 const AUTOMATED_LOCAL = /^(no-?reply|do-?not-?reply|donotreply|notifications?|notify|alerts?|mailer-daemon|postmaster|bounce|updates?|info|support|service|security|accounts?|billing|receipts?|orders?|team|hello|news|newsletter|marketing|digest)([._+-].*)?$/
-const FREEMAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.fr', 'hotmail.com', 'hotmail.fr', 'outlook.com', 'outlook.fr', 'live.com', 'live.fr', 'icloud.com', 'me.com', 'proton.me', 'protonmail.com', 'aol.com', 'gmx.com', 'menara.ma'])
 
 function categorize(m: MessageMeta): Category {
   if (m.unsubHttp || m.unsubMailto || m.listId || m.bulk) return 'bulk'
@@ -109,7 +108,7 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
   for (const m of messages) {
     const domain = domainOf(m.fromEmail)
     const root = rootDomain(domain)
-    const personal = FREEMAIL.has(root)
+    const personal = isPersonalMail(root)
     const key = groupBy === 'sender' || personal ? m.fromEmail : root
     let s = map.get(key)
     if (!s) {
@@ -167,7 +166,7 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
       // the dominant category wins; ties go to the more "cleanable" one
       const category = (Object.keys(cats) as Category[]).sort((a, b) => cats[b] - cats[a] || RANK[b] - RANK[a])[0]!
       const gmailCategory = [...tabs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-      const isOrg = s.key === s.domain && !FREEMAIL.has(s.domain)
+      const isOrg = s.key === s.domain && !isPersonalMail(s.domain)
       const label = s.label || (isOrg ? prettyBrand(s.domain) : s.emails[0]!)
       return { ...s, label, category, gmailCategory, first: s.first === Infinity ? 0 : s.first }
     })
