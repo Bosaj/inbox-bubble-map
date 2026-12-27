@@ -214,8 +214,9 @@ export function gmailSearchUrl(s: Sender): string {
 
 export function toCsv(senders: Sender[]): string {
   const esc = (v: string | number) => {
-    const s = String(v)
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    // names and links are written by senders: a leading = + - @ would run as a formula in a spreadsheet
+    const s = String(v).replace(/^(?=[=+\-@\t\r])/, "'")
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const rows = [['sender', 'domain', 'category', 'messages', 'unread', 'last_seen', 'unsubscribe_url', 'unsubscribe_mailto', 'gmail_search']]
   for (const s of senders) {

@@ -40,6 +40,10 @@ interface OAuthState {
   ts: number
 }
 
+/** POST a form to Google. Null when Google can't be reached, so callers can answer instead of crashing. */
+const postForm = (f: typeof fetch, url: string, fields: Record<string, string>): Promise<Response | null> =>
+  f(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) }).catch(() => null)
+
 const b64url = (b: Buffer) => b.toString('base64url')
 const secure = (request: Request) => originOf(request).startsWith('https:')
 const redirect = (to: string, cookies: string[] = []) => {
@@ -92,13 +96,9 @@ export async function callbackHandler(request: Request, env = googleEnv(), f: ty
   const code = url.searchParams.get('code')
   if (!saved || !code || saved.state !== url.searchParams.get('state') || Date.now() - saved.ts > 600_000) return back('failed')
 
-  const res = await f(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ code, client_id: env.clientId, client_secret: env.clientSecret, redirect_uri: `${originOf(request)}${COOKIE_PATH}/callback`, grant_type: 'authorization_code', code_verifier: saved.verifier }),
-  })
-  if (!res.ok) return back('failed')
-  const tok = (await res.json()) as { access_token?: string; refresh_token?: string; id_token?: string; expires_in?: number; scope?: string }
+  const res = await postForm(f, TOKEN_URL, { code, client_id: env.clientId, client_secret: env.clientSecret, redirect_uri: `${originOf(request)}${COOKIE_PATH}/callback`, grant_type: 'authorization_code', code_verifier: saved.verifier })
+  if (!res?.ok) return back('failed')
+  const tok = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; id_token?: string; expires_in?: number; scope?: string }
   if (!tok.access_token) return back('failed')
   // Google lets people untick Gmail on the consent screen
   if (!(tok.scope ?? '').includes('gmail.modify')) return back('scope')
@@ -126,25 +126,23 @@ export async function sessionHandler(request: Request, env = googleEnv(), f: typ
   if (!sameOrigin(request)) return json(403, { error: 'origin' })
 
   if (request.method === 'DELETE') {
-    if (session) await f(`${REVOKE_URL}?token=${encodeURIComponent(session.rt)}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' } }).catch(() => undefined)
+    // the token goes in the body: URLs end up in logs
+    if (session) await postForm(f, REVOKE_URL, { token: session.rt })
     return json(200, { ok: true }, { 'set-cookie': clear(request, SESSION_COOKIE) })
   }
   if (request.method !== 'POST') return json(405, { error: 'method' })
   if (!session) return json(401, { error: 'expired' })
   if (session.at && session.exp && session.exp - Date.now() > 120_000) return json(200, { accessToken: session.at, expiresAt: session.exp, email: session.email, name: session.name ?? null })
 
-  const res = await f(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.clientId!, client_secret: env.clientSecret!, refresh_token: session.rt, grant_type: 'refresh_token' }),
-  })
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { error?: string }
+  const res = await postForm(f, TOKEN_URL, { client_id: env.clientId!, client_secret: env.clientSecret!, refresh_token: session.rt, grant_type: 'refresh_token' })
+  if (!res?.ok) {
+    const err = (await res?.json().catch(() => ({}))) as { error?: string } | undefined
     // revoked, expired (7 days in Testing mode) or password changed: sign in again
-    if (err.error === 'invalid_grant') return json(401, { error: 'expired' }, { 'set-cookie': clear(request, SESSION_COOKIE) })
+    if (err?.error === 'invalid_grant') return json(401, { error: 'expired' }, { 'set-cookie': clear(request, SESSION_COOKIE) })
     return json(502, { error: 'google' })
   }
-  const tok = (await res.json()) as { access_token: string; expires_in?: number }
+  const tok = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number }
+  if (!tok.access_token) return json(502, { error: 'google' })
   const next: Session = { ...session, at: tok.access_token, exp: Date.now() + (tok.expires_in ?? 3600) * 1000 }
   return json(200, { accessToken: next.at, expiresAt: next.exp, email: next.email, name: next.name ?? null }, { 'set-cookie': cookie(SESSION_COOKIE, seal(next, env.secret!), { maxAge: SESSION_DAYS * 86_400, path: COOKIE_PATH, secure: secure(request) }) })
 }

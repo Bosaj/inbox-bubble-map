@@ -83,8 +83,9 @@ describe('Google sign-in (code flow + PKCE)', () => {
     expect((await sessionHandler(new Request(`${ORIGIN}/api/google/session`, { method: 'POST', headers: { cookie: stale, origin: 'https://evil.example', host: 'app.example' } }), env)).status).toBe(403)
 
     let revokedToken = ''
-    const revoke = (async (u: string) => {
-      revokedToken = new URL(u).searchParams.get('token') ?? ''
+    const revoke = (async (u: string, init: RequestInit) => {
+      expect(u).not.toContain('rt') // never in the URL, which gets logged
+      revokedToken = new URLSearchParams(String(init.body)).get('token') ?? ''
       return new Response('{}')
     }) as unknown as typeof fetch
     const out = await sessionHandler(new Request(`${ORIGIN}/api/google/session`, { method: 'DELETE', headers }), env, revoke)

@@ -22,6 +22,7 @@ import { ImapFlow, type ListResponse } from 'imapflow'
 import PostalMime from 'postal-mime'
 import { isIP } from 'node:net'
 import { HOSTNAME, isPrivateAddress, resolvePublic, type Resolver } from './_lib/net.js'
+import { recent, type Hits } from './_lib/rate.js'
 
 export { isPrivateAddress, resolvePublic }
 
@@ -95,18 +96,11 @@ export function validate(body: unknown): RelayRequest | string {
   return req
 }
 
-/* ---------- rate limiting (per warm instance; Vercel Firewall adds a global rule) ---------- */
+/* ---------- rate limiting (per warm instance, see _lib/rate.ts) ---------- */
 
-const hits = new Map<string, number[]>()
-const actionHits = new Map<string, number[]>()
-const failures = new Map<string, number[]>()
-const WINDOW = 10 * 60_000
-
-function recent(map: Map<string, number[]>, key: string, now: number): number[] {
-  const list = (map.get(key) ?? []).filter((t) => now - t < WINDOW)
-  map.set(key, list)
-  return list
-}
+const hits: Hits = new Map()
+const actionHits: Hits = new Map()
+const failures: Hits = new Map()
 
 /** Full mailbox reads: 8 per 10 minutes. */
 export function allow(ip: string, now = Date.now()): boolean {
