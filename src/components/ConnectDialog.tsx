@@ -108,9 +108,12 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
               {provider.id === 'gmail' && staySignedIn && <> {t.staySignedInNote}</>}
             </p>
             {provider.id === 'gmail' && (
-              <button type="button" onClick={() => setAppPassword(true)} className="text-[13px] font-medium text-accent hover:underline">
-                {t.useAppPassword}
-              </button>
+              <p className="text-[12.5px] text-ink-3">
+                {t.googleBlocked}{' '}
+                <button type="button" onClick={() => setAppPassword(true)} className="text-[13px] font-medium text-accent hover:underline">
+                  {t.useAppPassword}
+                </button>
+              </p>
             )}
           </div>
         )}

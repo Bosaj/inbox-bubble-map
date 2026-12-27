@@ -56,9 +56,10 @@ export function SenderTable({ senders, selected, onSelect, cleanup }: { senders:
               <td className="max-w-[260px] border-b border-line px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   {cleanup.has(s.key) && <Check size={14} className="shrink-0 text-accent" aria-label={t.inCleanup} />}
-                  <span className="truncate font-medium" dir="auto">
+                  {/* the click bubbles to the row; the button makes it reachable from the keyboard */}
+                  <button type="button" className="truncate text-start font-medium" dir="auto">
                     {s.label}
-                  </span>
+                  </button>
                 </div>
                 <div className="truncate text-[12px] text-ink-3">{s.key.includes('@') ? s.key : s.domain}</div>
               </td>

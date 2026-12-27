@@ -110,7 +110,7 @@ export function ConfirmAction({
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t.cancel}
           </Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy} autoFocus>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy} autoFocus={!danger}>
             {busy && <Loader2 size={15} className="animate-spin" />} {confirmLabel}
           </Button>
         </div>

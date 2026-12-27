@@ -117,8 +117,9 @@ const en = {
   close: 'Close',
   limit: 'Messages to read (newest first)',
   signInWith: (who: string) => `Sign in with ${who}`,
-  oauthNote: (scope: string) => `Lets the app read and organise your mail (${scope}). Headers build the map; a message opens only when you click it, and nothing changes until you confirm. The token stays in this tab.`,
+  oauthNote: (scope: string) => `Lets the app read and organise your mail (${scope}). Headers build the map; a message opens only when you click it, and nothing changes until you confirm. The access token stays in this browser.`,
   useAppPassword: 'Use an app password instead',
+  googleBlocked: 'If Google blocks the sign-in or says the app isn’t verified, an app password works for any Gmail account.',
   outlookOffTitle: 'Microsoft sign-in isn’t switched on for this site yet.',
   outlookOff: 'Outlook.com no longer accepts app passwords over IMAP, so for now export your mail:',
   outlookSteps: [
@@ -228,6 +229,8 @@ const en = {
   clearSelection: 'Clear selection',
 
   /* bubble map */
+  rings: { 7: 'last 7 days', 30: 'last 30 days', 365: 'last year' } as Record<number, string>,
+  you: 'You',
   mapAria: (n: number, orbit: boolean) => `Bubble map of ${n} senders. Bubble size is message count; ${orbit ? 'distance from the centre is how long ago they last wrote' : 'bubbles are grouped by type'}.`,
   tipMessages: 'Messages',
   tipUnread: 'Unread',
@@ -495,8 +498,9 @@ const fr: Strings = {
   close: 'Fermer',
   limit: 'Messages à lire (les plus récents)',
   signInWith: (who) => `Se connecter avec ${who}`,
-  oauthNote: (scope) => `Permet de lire et de ranger votre courrier (${scope}). Les en-têtes construisent la carte ; un message ne s’ouvre que si vous cliquez dessus, et rien ne change sans votre confirmation. Le jeton reste dans cet onglet.`,
+  oauthNote: (scope) => `Permet de lire et de ranger votre courrier (${scope}). Les en-têtes construisent la carte ; un message ne s’ouvre que si vous cliquez dessus, et rien ne change sans votre confirmation. Le jeton d’accès reste dans ce navigateur.`,
   useAppPassword: 'Utiliser plutôt un mot de passe d’application',
+  googleBlocked: 'Si Google bloque la connexion ou signale une application non validée, un mot de passe d’application fonctionne avec tout compte Gmail.',
   outlookOffTitle: 'La connexion Microsoft n’est pas encore activée sur ce site.',
   outlookOff: 'Outlook.com n’accepte plus les mots de passe d’application en IMAP ; exportez donc votre courrier pour l’instant :',
   outlookSteps: [
@@ -603,6 +607,8 @@ const fr: Strings = {
   popAll: 'Tout éclater',
   clearSelection: 'Effacer la sélection',
 
+  rings: { 7: '7 derniers jours', 30: '30 derniers jours', 365: 'dernière année' },
+  you: 'Vous',
   mapAria: (n, orbit) => `Carte de ${n} expéditeurs. La taille correspond au nombre de messages ; ${orbit ? 'la distance au centre indique l’ancienneté du dernier message' : 'les bulles sont groupées par type'}.`,
   tipMessages: 'Messages',
   tipUnread: 'Non lus',
@@ -852,8 +858,9 @@ const arS: Strings = {
   close: 'إغلاق',
   limit: 'عدد الرسائل المقروءة (الأحدث أولًا)',
   signInWith: (who) => `تسجيل الدخول بحساب ${who}`,
-  oauthNote: (scope) => `يسمح للتطبيق بقراءة بريدك وترتيبه (${scope}). تُبنى الخريطة من الترويسات، ولا تُفتح الرسالة إلا عند الضغط عليها، ولا يتغير شيء قبل تأكيدك. يبقى الرمز داخل هذا التبويب.`,
+  oauthNote: (scope) => `يسمح للتطبيق بقراءة بريدك وترتيبه (${scope}). تُبنى الخريطة من الترويسات، ولا تُفتح الرسالة إلا عند الضغط عليها، ولا يتغير شيء قبل تأكيدك. يبقى رمز الوصول في هذا المتصفح.`,
   useAppPassword: 'استخدم كلمة مرور التطبيق بدلًا من ذلك',
+  googleBlocked: 'إذا منع Google تسجيل الدخول أو ذكر أن التطبيق غير موثّق، فكلمة مرور التطبيق تعمل مع أي حساب Gmail.',
   outlookOffTitle: 'تسجيل الدخول بحساب Microsoft غير مفعّل على هذا الموقع بعد.',
   outlookOff: 'لم يعد Outlook.com يقبل كلمات مرور التطبيقات عبر IMAP، لذا صدّر بريدك حاليًا:',
   outlookSteps: [
@@ -960,6 +967,8 @@ const arS: Strings = {
   popAll: 'فجّر الكل',
   clearSelection: 'مسح التحديد',
 
+  rings: { 7: 'آخر 7 أيام', 30: 'آخر 30 يومًا', 365: 'آخر سنة' },
+  you: 'أنت',
   mapAria: (n, orbit) => `خريطة فقاعات لـ${n} مرسل. حجم الفقاعة هو عدد الرسائل؛ ${orbit ? 'والمسافة من المركز تدل على تاريخ آخر رسالة' : 'والفقاعات مجمعة حسب النوع'}.`,
   tipMessages: 'الرسائل',
   tipUnread: 'غير مقروء',

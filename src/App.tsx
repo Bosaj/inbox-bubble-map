@@ -58,6 +58,8 @@ function useLang(): [Lang, (l: Lang) => void] {
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    const { before, em, after } = STRINGS[lang].brand
+    document.title = `${before}${em}${after}`
     try {
       localStorage.setItem('ibm:lang', lang)
     } catch {

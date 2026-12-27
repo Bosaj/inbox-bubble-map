@@ -514,7 +514,7 @@ export function BubbleMap(props: Props) {
             <g aria-hidden pointerEvents="none">
               {scale.rings.map((ring) => (
                 <text key={ring.days} x={ring.radius * 0.7071 + 4 / t.k} y={-ring.radius * 0.7071 - 4 / t.k} fontSize={13 / t.k} fill="var(--ink-3)" fontWeight={500} stroke="var(--bg)" strokeWidth={4 / t.k} paintOrder="stroke" strokeLinejoin="round">
-                  {ring.days === 7 ? 'last 7 days' : ring.days === 30 ? 'last 30 days' : 'last year'}
+                  {tx.rings[ring.days] ?? tx.rings[365]}
                 </text>
               ))}
             </g>
@@ -524,7 +524,7 @@ export function BubbleMap(props: Props) {
               <circle r={scale.centerR + 10} fill="var(--ink)" opacity={0.08} className="you-ring" />
               <circle r={scale.centerR} fill="var(--ink)" stroke="var(--plate)" strokeWidth={3 / t.k} />
               <text textAnchor="middle" dy={scale.centerR * 0.2} fontSize={scale.centerR * 0.62} className="font-display" fontStyle="italic" fill="var(--bg)">
-                You
+                {tx.you}
               </text>
             </g>
           )}
