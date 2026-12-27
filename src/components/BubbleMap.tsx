@@ -6,8 +6,8 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
 import { applyForces, centerNode, CENTER_ID, makeBubble, makeScale, SECTOR, type Bubble } from '../lib/layout'
-import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, type ColorBy, type LayoutMode } from '../lib/display'
-import { ago, Dot, num, pct } from './ui'
+import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
+import { ago, Dot, num, pct, PHONE, useMedia } from './ui'
 import { useI18n } from '../i18n'
 
 interface Props {
@@ -28,7 +28,8 @@ interface Props {
 }
 
 const SIZE = 1000
-const HALF = SIZE / 2 + 40
+// a smaller world on phones, so bubbles stay big enough to read and tap
+const SIZE_PHONE = 620
 const IDLE = 0.025
 
 function fitLabel(label: string, width: number, font: number): string {
@@ -55,7 +56,7 @@ function driftForce(strength: number) {
 }
 
 /** Positional forces for each layout mode; collide/charge/drift stay the same. */
-function applyLayout(sim: Simulation<Bubble, undefined>, mode: LayoutMode) {
+function applyLayout(sim: Simulation<Bubble, undefined>, mode: LayoutMode, f: number) {
   if (mode === 'orbit') {
     applyForces(sim, 0.35)
     return
@@ -63,8 +64,8 @@ function applyLayout(sim: Simulation<Bubble, undefined>, mode: LayoutMode) {
   sim.force('radial', mode === 'clusters' ? null : forceRadial<Bubble>(0, 0, 0).strength(0))
   sim.force('charge', forceManyBody<Bubble>().strength(-1.5))
   if (mode === 'clusters') {
-    sim.force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].x)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
-    sim.force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].y)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
+    sim.force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].x * f)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
+    sim.force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].y * f)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
   } else {
     sim.force('sx', forceX<Bubble>(0).strength(0.003))
     sim.force('sy', forceY<Bubble>(0).strength(0.003))
@@ -81,7 +82,9 @@ type Drag = { ids: string[]; offsets: Map<string, { x: number; y: number }>; sta
 export function BubbleMap(props: Props) {
   const { senders, selected, onSelect, matches, popping, svgRef: externalRef, colorBy, layout, logos, multi, onMulti, tool, unpinToken, onPinned } = props
   const { t: tx } = useI18n()
-  const scale = useMemo(() => makeScale(senders, SIZE), [senders])
+  const size = useMedia(PHONE) ? SIZE_PHONE : SIZE
+  const HALF = size / 2 + 40
+  const scale = useMemo(() => makeScale(senders, size), [senders, size])
   const ownRef = useRef<SVGSVGElement>(null)
   const svgRef = externalRef ?? ownRef
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -104,9 +107,19 @@ export function BubbleMap(props: Props) {
   const [dragging, setDragging] = useState(false)
   const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const [pinVersion, setPinVersion] = useState(0)
-  const [failed, setFailed] = useState<Set<string>>(new Set())
+  const [logoState, setLogoState] = useState<Record<string, 'ok' | 'failed'>>({})
+  const mark = (d: string, v: 'ok' | 'failed') => setLogoState((x) => (x[d] === v ? x : { ...x, [d]: v }))
+  const [fit, setFit] = useState(1) // CSS pixels per map unit at zoom 1
   const reduced = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const colorCtx = useMemo(() => ({ now: scale.now, maxDays: Math.max(30, ...senders.map((s) => (scale.now - s.last) / 86_400_000)) }), [scale.now, senders])
+
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setFit(Math.max(0.1, Math.min(el.clientWidth, el.clientHeight) / (HALF * 2))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [HALF, svgRef])
 
   const notifyPins = () => {
     setPinVersion((v) => v + 1)
@@ -156,7 +169,7 @@ export function BubbleMap(props: Props) {
     const sim = simRef.current
     if (!sim) return
     sim.nodes([centerNode(scale.centerR), ...list])
-    applyLayout(sim, layout)
+    applyLayout(sim, layout, size / SIZE)
     if (reduced) {
       for (let i = 0; i < 300; i++) sim.tick()
       sim.alpha(0)
@@ -169,13 +182,13 @@ export function BubbleMap(props: Props) {
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
-    applyLayout(sim, layout)
+    applyLayout(sim, layout, size / SIZE)
     if (reduced) {
       for (let i = 0; i < 300; i++) sim.tick()
       return
     }
     sim.alpha(0.7).restart()
-  }, [layout, reduced])
+  }, [layout, reduced, size])
 
   // "unpin all"
   useEffect(() => {
@@ -251,7 +264,8 @@ export function BubbleMap(props: Props) {
 
   const onMove = (e: ReactPointerEvent<SVGGElement>, s: Sender) => {
     const rectBox = wrapRef.current!.getBoundingClientRect()
-    setHover({ s, x: e.clientX - rectBox.left, y: e.clientY - rectBox.top })
+    // a finger covers the tooltip, and the panel shows the same facts
+    if (e.pointerType !== 'touch') setHover({ s, x: e.clientX - rectBox.left, y: e.clientY - rectBox.top })
     const d = drag.current
     if (!d) return
     if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4) {
@@ -322,6 +336,18 @@ export function BubbleMap(props: Props) {
     setRect(null)
   }
 
+  /** A tap next to a small bubble counts for that bubble; anywhere else it clears the selection. */
+  const onBackground = (clientX: number, clientY: number) => {
+    const p = toSim(clientX, clientY)
+    let best: { id: string; d: number } | null = null
+    for (const n of nodesRef.current.values()) {
+      const d = Math.hypot(n.x - p.x, n.y - p.y) - n.r
+      if (d < 16 / px && (!best || d < best.d)) best = { id: n.id, d }
+    }
+    onSelect(best?.id ?? null)
+  }
+
+  const px = fit * t.k // CSS pixels per map unit right now
   const top = useMemo(() => new Set(senders.slice(0, 60).map((s) => s.key)), [senders])
   void pinVersion
 
@@ -330,10 +356,10 @@ export function BubbleMap(props: Props) {
       <svg
         ref={svgRef}
         viewBox={`${-HALF} ${-HALF} ${HALF * 2} ${HALF * 2}`}
-        className={`h-full w-full touch-none select-none ${tool === 'select' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+        className={`h-full w-full max-lg:h-[calc(100%-56px)] touch-none select-none ${tool === 'select' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
         role="img"
         aria-label={tx.mapAria(senders.length, layout === 'orbit')}
-        onClick={(ev) => ev.target === svgRef.current && !rect && onSelect(null)}
+        onClick={(ev) => ev.target === svgRef.current && !rect && onBackground(ev.clientX, ev.clientY)}
         onPointerDown={onSvgDown}
         onPointerMove={onSvgMove}
         onPointerUp={onSvgUp}
@@ -388,12 +414,13 @@ export function BubbleMap(props: Props) {
               const isPop = popping.has(s.key)
               const pinned = pinnedRef.current.has(s.key)
               const fill = fillFor(s, colorBy, colorCtx)
-              const showPlate = b.r >= 14
-              const pr = b.r * 0.6
+              // the name goes inside the bubble once there is room for readable text; zooming in makes room
+              const named = b.r * px >= 30
+              const pr = b.r * (named ? 0.6 : 0.8)
               const domain = logos ? logoDomain(s) : null
-              const useLogo = Boolean(domain && !failed.has(domain!))
-              const nameFont = Math.max(9, Math.min(14, (b.r - pr) * 0.62))
-              const name = b.r >= 30 ? fitLabel(s.label, b.r * 1.5, nameFont) : ''
+              const provider = logos && b.r * px >= 16 ? providerDomain(s) : null
+              const nameFont = Math.max(10 / px, Math.min(14, (b.r - pr) * 0.62))
+              const name = named ? fitLabel(s.label, b.r * 1.5, nameFont) : ''
               return (
                 <g
                   key={b.id}
@@ -438,27 +465,34 @@ export function BubbleMap(props: Props) {
                     {inMulti && <circle className="ants" r={b.r + 5} fill="none" stroke="var(--accent)" strokeWidth={2.5 / t.k} strokeDasharray={`${7 / t.k} ${5 / t.k}`} />}
                     <circle className="bubble-circle" r={b.r} style={{ fill }} stroke={isSel || isHover ? 'var(--ink)' : 'rgb(255 255 255 / 0.35)'} strokeWidth={(isSel ? 3 : 1.2) / t.k} />
                     <circle aria-hidden r={b.r} fill="url(#gloss)" pointerEvents="none" />
-                    {showPlate && (
-                      <g pointerEvents="none">
+                    <g pointerEvents="none">
                         <circle r={pr} fill="var(--plate)" stroke="rgb(0 0 0 / 0.08)" strokeWidth={1 / t.k} />
-                        {useLogo ? (
+                        {domain && logoState[domain] !== 'failed' && (
                           <image
-                            href={`/api/logo?d=${encodeURIComponent(domain!)}`}
+                            href={logoUrl(domain)}
                             x={-pr * 0.72}
                             y={-pr * 0.72}
                             width={pr * 1.44}
                             height={pr * 1.44}
                             preserveAspectRatio="xMidYMid meet"
                             clipPath="url(#plate-clip)"
-                            onError={() => setFailed((f) => new Set(f).add(domain!))}
+                            onLoad={() => mark(domain, 'ok')}
+                            onError={() => mark(domain, 'failed')}
                           />
-                        ) : (
-                          <text textAnchor="middle" dy={pr * 0.34} fontSize={pr * 0.95} fontWeight={700} style={{ fill: colorBy === 'type' ? CATEGORY_VAR[s.category] : 'var(--ink-2)' }} letterSpacing="-0.02em">
+                        )}
+                        {/* initials until the logo has arrived, and for good when there is none */}
+                        {!(domain && logoState[domain] === 'ok') && (
+                          <text textAnchor="middle" dy={pr * 0.34} fontSize={pr * 0.95} fontWeight={700} style={{ fill: `color-mix(in srgb, ${CATEGORY_VAR[s.category]} 75%, black)` }} letterSpacing="-0.02em">
                             {initials(s.label)}
                           </text>
                         )}
-                      </g>
-                    )}
+                        {provider && logoState[provider] !== 'failed' && (
+                          <g transform={`translate(${pr * 0.72} ${pr * 0.72})`} opacity={logoState[provider] === 'ok' ? 1 : 0}>
+                            <circle r={pr * 0.4} fill="var(--plate)" stroke="rgb(0 0 0 / 0.12)" strokeWidth={1 / t.k} />
+                            <image href={logoUrl(provider)} x={-pr * 0.27} y={-pr * 0.27} width={pr * 0.54} height={pr * 0.54} onLoad={() => mark(provider, 'ok')} onError={() => mark(provider, 'failed')} />
+                          </g>
+                        )}
+                    </g>
                     {name && (
                       <text
                         textAnchor="middle"
@@ -490,11 +524,11 @@ export function BubbleMap(props: Props) {
             (Object.keys(CLUSTER) as (keyof typeof CLUSTER)[]).map((c) => (
               <text
                 key={c}
-                x={CLUSTER[c].x}
-                y={CLUSTER[c].y - 235}
+                x={(CLUSTER[c].x * size) / SIZE}
+                y={((CLUSTER[c].y - 235) * size) / SIZE}
                 textAnchor="middle"
                 className="font-display"
-                fontSize={32 / Math.sqrt(t.k)}
+                fontSize={Math.max(32 / Math.sqrt(t.k), 17 / px)}
                 fill="var(--ink)"
                 fontStyle="italic"
                 stroke="var(--bg)"
@@ -513,8 +547,8 @@ export function BubbleMap(props: Props) {
           {layout === 'orbit' && (
             <g aria-hidden pointerEvents="none">
               {scale.rings.map((ring) => (
-                <text key={ring.days} x={ring.radius * 0.7071 + 4 / t.k} y={-ring.radius * 0.7071 - 4 / t.k} fontSize={13 / t.k} fill="var(--ink-3)" fontWeight={500} stroke="var(--bg)" strokeWidth={4 / t.k} paintOrder="stroke" strokeLinejoin="round">
-                  {ring.days === 7 ? 'last 7 days' : ring.days === 30 ? 'last 30 days' : 'last year'}
+                <text key={ring.days} x={ring.radius * 0.7071 + 4 / t.k} y={-ring.radius * 0.7071 - 4 / t.k} fontSize={Math.max(13 / t.k, 10.5 / px)} fill="var(--ink-3)" fontWeight={500} stroke="var(--bg)" strokeWidth={4 / t.k} paintOrder="stroke" strokeLinejoin="round">
+                  {tx.rings[ring.days] ?? tx.rings[365]}
                 </text>
               ))}
             </g>
@@ -524,7 +558,7 @@ export function BubbleMap(props: Props) {
               <circle r={scale.centerR + 10} fill="var(--ink)" opacity={0.08} className="you-ring" />
               <circle r={scale.centerR} fill="var(--ink)" stroke="var(--plate)" strokeWidth={3 / t.k} />
               <text textAnchor="middle" dy={scale.centerR * 0.2} fontSize={scale.centerR * 0.62} className="font-display" fontStyle="italic" fill="var(--bg)">
-                You
+                {tx.you}
               </text>
             </g>
           )}
@@ -563,14 +597,14 @@ export function BubbleMap(props: Props) {
         </div>
       )}
 
-      <div className="glass absolute bottom-3 end-3 flex flex-col overflow-hidden rounded-2xl border border-line">
-        <button type="button" aria-label={tx.zoomIn} title={tx.zoomIn} onClick={() => zoomBy(1.4)} className="press grid size-10 place-items-center text-ink-2 hover:bg-surface-2 hover:text-ink">
+      <div className="glass absolute bottom-3 end-3 flex flex-col overflow-hidden rounded-2xl border border-line max-lg:bottom-1.5 max-lg:flex-row">
+        <button type="button" aria-label={tx.zoomIn} title={tx.zoomIn} onClick={() => zoomBy(1.4)} className="press grid size-10 max-lg:size-11 place-items-center text-ink-2 hover:bg-surface-2 hover:text-ink">
           <Plus size={17} />
         </button>
-        <button type="button" aria-label={tx.zoomOut} title={tx.zoomOut} onClick={() => zoomBy(1 / 1.4)} className="press grid size-10 place-items-center border-y border-line text-ink-2 hover:bg-surface-2 hover:text-ink">
+        <button type="button" aria-label={tx.zoomOut} title={tx.zoomOut} onClick={() => zoomBy(1 / 1.4)} className="press grid size-10 max-lg:size-11 place-items-center border-line text-ink-2 max-lg:border-x lg:border-y hover:bg-surface-2 hover:text-ink">
           <Minus size={17} />
         </button>
-        <button type="button" aria-label={tx.resetView} title={tx.resetView} onClick={reset} className="press grid size-10 place-items-center text-ink-2 hover:bg-surface-2 hover:text-ink">
+        <button type="button" aria-label={tx.resetView} title={tx.resetView} onClick={reset} className="press grid size-10 max-lg:size-11 place-items-center text-ink-2 hover:bg-surface-2 hover:text-ink">
           <Maximize2 size={15} />
         </button>
       </div>

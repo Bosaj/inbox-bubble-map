@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { aggregate } from './aggregate'
 import { demoMessages } from './demo'
-import { activeFilterCount, fillFor, initials, logoDomain, NO_FILTERS, passes, recencyOf, selectPreset, seq } from './display'
+import { activeFilterCount, fillFor, initials, logoDomain, logoUrl, NO_FILTERS, passes, providerDomain, recencyOf, selectPreset, seq } from './display'
+import { makeScale } from './layout'
 import { cleanDomain, handleLogo } from '../../api/logo'
 import { isPrivateAddress } from '../../api/imap'
 
@@ -35,7 +36,33 @@ describe('logos and monograms', () => {
     expect(logoDomain({ ...senders[0]!, domain: 'github.com', category: 'automated' })).toBe('github.com')
     expect(logoDomain({ ...senders[0]!, domain: 'soukdeals.example' })).toBeNull()
     expect(logoDomain({ ...senders[0]!, domain: 'gmail.com', category: 'automated' })).toBeNull()
-    expect(logoDomain({ ...senders[0]!, domain: 'github.com', category: 'people' })).toBeNull()
+    // a person writing from a company address still shows the company
+    expect(logoDomain({ ...senders[0]!, domain: 'github.com', category: 'people' })).toBe('github.com')
+  })
+
+  it('never shows a mail provider as if it were the sender', () => {
+    const at = (domain: string) => ({ ...senders[0]!, domain })
+    for (const d of ['gmail.com', 'yahoo.com', 'yahoo.co.uk', 'outlook.com', 'hotmail.fr', 'icloud.com', 'proton.me']) {
+      expect(logoDomain(at(d)), d).toBeNull()
+      expect(providerDomain(at(d)), d).toBe(d)
+    }
+    expect(providerDomain(at('googlemail.com'))).toBe('gmail.com')
+    // companies whose name only resembles a provider keep their logo and get no badge
+    for (const d of ['amazon.com', 'linkedin.com', 'liveworks.com']) {
+      expect(logoDomain(at(d)), d).toBe(d)
+      expect(providerDomain(at(d)), d).toBeNull()
+    }
+  })
+
+  it('asks for logos on this site only', () => {
+    expect(logoUrl('amazon.com')).toBe('/api/logo?d=amazon.com')
+  })
+
+  it('keeps bubbles readable next to one huge sender', () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...senders[0]!, key: `s${i}`, count: i === 0 ? 3500 : 5, last: now - i * 86_400_000 }))
+    const scale = makeScale(many, 1000)
+    expect(scale.radiusFor(5)).toBeGreaterThan(14)
+    expect(scale.radiusFor(3500)).toBeGreaterThan(scale.radiusFor(5) * 2)
   })
 
   it('builds initials in any script', () => {
@@ -86,6 +113,27 @@ describe('logo proxy', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toContain('s-maxage=2592000')
     expect(calls.every((u) => u.startsWith('https://icons.duckduckgo.com/') || u.startsWith('https://www.google.com/s2/favicons'))).toBe(true)
+  })
+
+  it('uses the second source when the first has no icon', async () => {
+    const calls: string[] = []
+    const f = (async (url: string) => {
+      calls.push(url)
+      if (url.includes('google')) return new Response('', { status: 404, headers: { 'content-type': 'image/png' } })
+      return new Response(png, { headers: { 'content-type': 'image/x-icon' } })
+    }) as unknown as typeof fetch
+    expect((await handleLogo(new Request('https://app/api/logo?d=github.com'), f)).status).toBe(200)
+    expect(calls.map((u) => new URL(u).hostname)).toEqual(['www.google.com', 'icons.duckduckgo.com'])
+  })
+
+  it('does not remember a timeout or an overloaded source as "no logo"', async () => {
+    const down = (async () => Promise.reject(new Error('timeout'))) as unknown as typeof fetch
+    const busy = (async () => new Response('', { status: 429 })) as unknown as typeof fetch
+    for (const f of [down, busy]) {
+      const res = await handleLogo(new Request('https://app/api/logo?d=github.com'), f)
+      expect(res.status).toBe(502)
+      expect(res.headers.get('cache-control')).toBe('no-store')
+    }
   })
 
   it('rejects non-images, tiny placeholders and bad input', async () => {

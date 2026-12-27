@@ -64,8 +64,27 @@ export async function loadAccount(id: string): Promise<CachedAccount | null> {
 export async function saveAccount(acc: CachedAccount): Promise<void> {
   memory.set(acc.id, acc)
   await tx('readwrite', (s) => s.put(acc))
+  setLastAccount(acc.id)
+}
+
+export interface AccountRef {
+  id: string
+  kind: 'gmail' | 'outlook'
+  email: string
+}
+
+export const accountRefOf = (id: string): AccountRef => ({ id, kind: id.startsWith('outlook:') ? 'outlook' : 'gmail', email: id.slice(id.indexOf(':') + 1) })
+
+/** The accounts whose map is kept on this device (ids only; the maps themselves can be large). */
+export async function listAccounts(): Promise<AccountRef[]> {
+  const keys = (await tx('readonly', (s) => s.getAllKeys())) ?? []
+  return [...new Set([...keys.map(String), ...memory.keys()])].filter((id) => /^(gmail|outlook):./.test(id)).map(accountRefOf)
+}
+
+/** The account that opens on the next page load. */
+export function setLastAccount(id: string): void {
   try {
-    localStorage.setItem(LAST, acc.id)
+    localStorage.setItem(LAST, id)
   } catch {
     /* storage blocked */
   }

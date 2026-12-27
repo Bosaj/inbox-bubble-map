@@ -83,6 +83,15 @@ export function rootDomain(domain: string): string {
   return parts.slice(-2).join('.')
 }
 
+// Mail providers where an address belongs to a person, not to the company that runs the domain.
+const PERSONAL_BRAND = /^(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|aol|gmx|icloud|yandex|protonmail)\.[a-z]{2,3}(\.[a-z]{2})?$/
+const PERSONAL_DOMAIN = new Set(['me.com', 'mac.com', 'proton.me', 'pm.me', 'mail.com', 'mail.ru', 'web.de', 't-online.de', 'zohomail.com', 'fastmail.com', 'tutanota.com', 'hey.com', 'orange.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'wanadoo.fr', 'menara.ma', 'qq.com', '163.com'])
+
+export function isPersonalMail(domain: string): boolean {
+  const root = rootDomain(domain.toLowerCase())
+  return PERSONAL_BRAND.test(root) || PERSONAL_DOMAIN.has(root)
+}
+
 export function parseListUnsubscribe(raw: string | undefined): { http?: string; mailto?: string } {
   if (!raw) return {}
   const out: { http?: string; mailto?: string } = {}
@@ -116,6 +125,6 @@ export function metaFromHeaders(h: Record<string, string>, labels: string[] = []
     oneClick: /one-click/i.test(h['list-unsubscribe-post'] ?? ''),
     listId: h['list-id'] ? decodeWords(h['list-id']).trim() : undefined,
     bulk: /bulk|list|junk/.test(precedence) || Boolean(h['list-id']),
-    labels: labels.length ? labels : (h['x-gmail-labels'] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    labels: labels.length ? labels : decodeWords(h['x-gmail-labels'] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   }
 }

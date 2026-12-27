@@ -5,6 +5,8 @@
  *   docker run -d --name greenmail -p 3993:3993 -e GREENMAIL_OPTS="-Dgreenmail.setup.test.all
  *     -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=test:secret@local.test -Dgreenmail.users.login=email"
  *     greenmail/standalone:2.1.3
+ * GreenMail compares whole addresses in FROM searches; real servers match substrings. DOVECOT=1 checks that case:
+ *   docker run -d --name dovecot -p 3994:993 dovecot/dovecot:2.3.21
  * Same relay code as production; only the connection (local host, self-signed cert, port 3993) differs.
  */
 import { ImapFlow } from 'imapflow'
@@ -88,5 +90,23 @@ describe.skipIf(!on)('IMAP relay against GreenMail', () => {
   it('refuses a bad password', async () => {
     const bad = new ImapFlow({ host: '127.0.0.1', port: 3993, secure: true, tls: { rejectUnauthorized: false }, auth: { user: 'test@local.test', pass: 'nope' }, logger: false })
     await expect(runImap(bad, { ...base, action: 'headers' } as RelayRequest)).rejects.toMatchObject({ authenticationFailed: true })
+  })
+})
+
+describe.skipIf(!process.env.DOVECOT)('IMAP relay against Dovecot', () => {
+  it('lists and trashes only the exact sender, although FROM matches substrings', async () => {
+    const user = `u${Date.now()}@local.test` // the image accepts any user and creates the mailbox
+    const dovecot = () =>
+      new ImapFlow({ host: '127.0.0.1', servername: 'localhost', port: 3994, secure: true, tls: { rejectUnauthorized: false }, auth: { user, pass: 'pass' }, logger: false, disableAutoIdle: true })
+    const relay = (req: Partial<RelayRequest>) => runImap(dovecot(), { host: 'imap.local.test', email: user, password: 'pass', mailbox: 'INBOX', ...req } as RelayRequest)
+    const c = dovecot()
+    await c.connect()
+    for (const from of ['an@people.example', 'dan@people.example', 'an@people.example.org']) await c.append('INBOX', raw(from, 'Hi', '<p>Hi</p>'))
+    await c.logout()
+    const { ids } = (await relay({ action: 'ids', emails: ['an@people.example'], limit: 50 })) as { ids: string[] }
+    expect(ids).toHaveLength(1)
+    expect(await relay({ action: 'list', emails: ['an@people.example'], limit: 50 })).toMatchObject({ total: 1 })
+    expect(await relay({ action: 'act', op: 'trash', uids: ids.map(Number) })).toMatchObject({ done: 1 })
+    expect(await relay({ action: 'headers', limit: 50 })).toMatchObject({ total: 2 })
   })
 })

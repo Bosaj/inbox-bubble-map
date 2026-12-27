@@ -3,8 +3,11 @@
  * The server stores nothing; the key is derived (HKDF) from SESSION_SECRET, or
  * from GOOGLE_CLIENT_SECRET when no separate secret is set.
  */
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
 
+/** One cookie per Google account: this prefix and a hash of the address. */
+export const SESSION_PREFIX = 'ibm_s_'
+/** The single cookie used before several accounts were possible; still read, no longer written. */
 export const SESSION_COOKIE = 'ibm_session'
 export const OAUTH_COOKIE = 'ibm_oauth'
 
@@ -46,6 +49,14 @@ export function readCookie(request: Request, name: string): string | undefined {
   return undefined
 }
 
+export const sessionCookieFor = (email: string) => SESSION_PREFIX + createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 16)
+
+/** Names of the session cookies in this request. */
+export function sessionCookieNames(request: Request): string[] {
+  const names = (request.headers.get('cookie') ?? '').split(';').map((part) => part.trim().split('=')[0]!)
+  return [...new Set(names.filter((n) => n.startsWith(SESSION_PREFIX) || n === SESSION_COOKIE))]
+}
+
 export function cookie(name: string, value: string, opts: { maxAge: number; path?: string; secure: boolean }): string {
   return [`${name}=${value}`, `Path=${opts.path ?? '/'}`, `Max-Age=${opts.maxAge}`, 'HttpOnly', 'SameSite=Lax', opts.secure ? 'Secure' : ''].filter(Boolean).join('; ')
 }
@@ -69,5 +80,8 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
-export const json = (status: number, data: unknown, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } })
+export const json = (status: number, data: unknown, cookies: string[] = []) => {
+  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+  for (const c of cookies) headers.append('set-cookie', c)
+  return new Response(JSON.stringify(data), { status, headers })
+}

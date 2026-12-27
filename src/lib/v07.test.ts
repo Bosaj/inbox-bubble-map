@@ -233,6 +233,15 @@ describe('one-click unsubscribe relay', () => {
 })
 
 describe('translations', () => {
+  it('says before Google sign-in that only invited testers can use it, and what others can do', () => {
+    const invited = { en: 'invited testers', fr: 'testeurs invités', ar: 'المدعوّين' }
+    for (const lang of ['en', 'fr', 'ar'] as const) {
+      expect(STRINGS[lang].googleTesting).toContain(invited[lang])
+      expect(STRINGS[lang].googleTesting).toContain('Google')
+      expect(STRINGS[lang].googleTesting).toContain('Outlook')
+    }
+  })
+
   it('covers every key in French and Arabic', () => {
     const keys = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v).map((x) => `${k}.${x}`) : [k]))
     const en = keys(STRINGS.en).sort()
@@ -261,8 +270,35 @@ describe('Gmail import under rate limits', () => {
     const chunks: number[] = []
     const out = await fetchGmailMetadata('tok', { limit: 450, perSecond: 5000, fetchImpl: f, onChunk: (m) => chunks.push(m.length), chunkEvery: 0 })
     expect(out).toHaveLength(449)
-    expect(chunks[0]).toBeGreaterThanOrEqual(200)
+    expect(chunks[0]).toBeGreaterThanOrEqual(100)
+    expect(chunks[0]).toBeLessThan(150)
     expect(chunks.reduce((a, b) => a + b, 0)).toBe(449)
+  })
+
+  it('starts reading with the first page of ids, before the whole list is known', async () => {
+    let releaseSecondPage = () => {}
+    const second = new Promise<void>((r) => (releaseSecondPage = r))
+    const seen: string[] = []
+    const totals: number[] = []
+    const f = (async (u: string) => {
+      const url = new URL(u)
+      const reply = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } })
+      if (url.pathname.endsWith('/messages')) {
+        if (!url.searchParams.has('pageToken')) return reply({ messages: ids.slice(0, 300).map((id) => ({ id })), nextPageToken: 'p2' })
+        await second
+        return reply({ messages: ids.slice(300).map((id) => ({ id })) })
+      }
+      const id = url.pathname.split('/').pop()!
+      seen.push(id)
+      if (seen.length === 300) releaseSecondPage()
+      return reply(meta(id))
+    }) as unknown as typeof fetch
+    let first = 0
+    const out = await fetchGmailMetadata('tok', { limit: 450, perSecond: 5000, fetchImpl: f, onChunk: (m) => (first ||= m.length), onProgress: (p) => totals.push(p.done) })
+    expect(first).toBeGreaterThanOrEqual(100)
+    expect(out.map((m) => m.id).sort()).toEqual([...ids].sort())
+    expect(new Set(seen).size).toBe(seen.length) // nothing is read twice
+    expect(totals.at(-1)).toBe(450)
   })
 
   it('stops with a translated rate-limit error when nothing gets through', async () => {

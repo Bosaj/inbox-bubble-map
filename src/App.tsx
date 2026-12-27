@@ -1,26 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BoxSelect, ChevronDown, Download, FileCode2, Filter, Image as ImageIcon, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as ImageIcon, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
 import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type Filters, type LayoutMode } from './lib/display'
-import { DisplayMenu, FiltersMenu, GroupBar, Legend, SelectMenu } from './components/MapControls'
+import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
-import { fetchViaImap, imapMailbox, type Provider } from './lib/providers'
-import { fetchOutlookMetadata, msClientId, outlookLogout, outlookMailbox, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
+import { fetchViaImap, imapMailbox, PROVIDERS, type Provider } from './lib/providers'
+import { backFromMicrosoft, fetchOutlookMetadata, finishOutlookRedirect, msClientId, outlookLogout, outlookMailbox, outlookTokens, prepareOutlook, redirectToMicrosoft, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
 import { svgToPng } from './lib/exportImage'
 import { ConnectDialog, type ImapForm } from './components/ConnectDialog'
 import { Insights } from './components/Insights'
 import type { MessageMeta } from './lib/headers'
 import { demoMessages } from './lib/demo'
-import { applyChanges, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
-import { googleLogout, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
-import { accountId, deleteAccount, lastAccountId, loadAccount, saveAccount, type CachedAccount } from './lib/store'
+import { applyChanges, FIRST_BURST, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
+import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
+import { accountId, accountRefOf, deleteAccount, lastAccountId, listAccounts, loadAccount, saveAccount, setLastAccount, type AccountRef, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
-import { applyToMessages, cleanSender, demoMailbox, type MailAction, type Mailbox } from './lib/mailbox'
+import { applyToMessages, AuthExpired, cleanSender, demoMailbox, MailError, type MailAction, type Mailbox } from './lib/mailbox'
 import type { WorkerOut } from './lib/parse.worker'
-import { ImportScreen, type Progress } from './components/ImportScreen'
+import { ImportScreen, OpeningScreen, type Progress } from './components/ImportScreen'
 import { BubbleMap } from './components/BubbleMap'
 import { CleanupIcon, SenderDetail, SenderList } from './components/SidePanel'
 import { SenderTable } from './components/SenderTable'
-import { Button, Dot, minutes, num, pct, setLocale } from './components/ui'
+import { Button, COMPACT, Dot, minutes, num, pct, PHONE, setLocale, useMedia } from './components/ui'
+import { LogosContext } from './components/Avatar'
 import { ConfirmAction, errorText, type BulkAction } from './components/MailUI'
 import { InstallButton, LangSwitch } from './components/LangSwitch'
 import { I18nContext, initialLang, STRINGS, type Lang } from './i18n'
@@ -58,6 +59,8 @@ function useLang(): [Lang, (l: Lang) => void] {
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    const { before, em, after } = STRINGS[lang].brand
+    document.title = `${before}${em}${after}`
     try {
       localStorage.setItem('ibm:lang', lang)
     } catch {
@@ -75,6 +78,33 @@ function download(name: string, data: string | Blob, type = 'text/plain;charset=
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
+/** Senders below the size limit that a search may add to the map. */
+const SEARCH_EXTRA = 60
+
+interface OpenAccount extends AccountRef {
+  name?: string
+  mode: 'server' | 'popup'
+  syncedAt: number
+  /** The provider wants a new sign-in; the saved map stays readable. */
+  expired?: boolean
+}
+
+interface Connection {
+  getToken: TokenFn
+  throttle: Throttle
+  historyId?: string
+  limit: number
+  outlookToken?: TokenSource
+  complete?: boolean
+}
+
+interface Opened {
+  account: OpenAccount
+  connection: Connection
+  /** The import that is filling this map. */
+  stream?: AbortController
+}
+
 export default function App() {
   const [theme, cycleTheme] = useTheme()
   const [lang, setLang] = useLang()
@@ -86,6 +116,8 @@ export default function App() {
   messagesRef.current = messages ?? []
   const [source, setSource] = useState<Source>({ kind: 'demo' })
   const [mailbox, setMailbox] = useState<Mailbox | null>(null)
+  const mailboxRef = useRef<Mailbox | null>(null)
+  mailboxRef.current = mailbox
   const [notice, setNotice] = useState<string | null>(null)
   const [groupAction, setGroupAction] = useState<{ action: BulkAction; keys: string[] } | null>(null)
   const [groupBusy, setGroupBusy] = useState(false)
@@ -93,10 +125,26 @@ export default function App() {
   const [stream, setStream] = useState<{ done: number; total: number; eta?: number; all?: boolean } | null>(null)
   const streamRef = useRef<AbortController | null>(null)
   /** Signed-in Gmail account (stays signed in through the server session, or this tab only via a popup token). */
-  const [account, setAccount] = useState<{ id: string; kind: 'gmail' | 'outlook'; email: string; name?: string; mode: 'server' | 'popup'; syncedAt: number } | null>(null)
-  const accountRef = useRef<{ getToken: TokenFn; throttle: Throttle; historyId?: string; limit: number; outlookToken?: TokenSource; complete?: boolean } | null>(null)
+  const [account, setAccount] = useState<OpenAccount | null>(null)
+  /** The open account's connection. Background work holds on to it and stops touching the map once another one is open. */
+  const accountRef = useRef<Connection | null>(null)
+  /** Accounts whose map is kept on this device. */
+  const [saved, setSaved] = useState<AccountRef[]>([])
+  /** Goes up when a map opens or is given up, so a slower one that was asked for earlier stays closed. */
+  const openRun = useRef(0)
+  const syncedOnce = useRef<string | null>(null)
+  const backfillStarted = useRef<string | null>(null)
   const [googleCfg, setGoogleCfg] = useState<GoogleStatus | null>(null)
   const [resume, setResume] = useState<CachedAccount | null>(null)
+  const [fromMicrosoft] = useState(() => Boolean(msClientId) && backFromMicrosoft())
+  /** On the way to the map (back from a sign-in, or a return visit) or to a sign-in page: the start page stays hidden. */
+  const [opening, setOpening] = useState<'map' | 'google' | 'microsoft' | null>(() => {
+    if (fromMicrosoft) return 'map'
+    const auth = new URLSearchParams(location.search).get('auth')
+    if (auth === 'google') return 'map'
+    const last = lastAccountId()
+    return last?.startsWith('gmail:') || (last?.startsWith('outlook:') && msClientId) ? 'map' : null
+  })
   const [syncing, setSyncing] = useState(false)
   const [complete, setComplete] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -106,7 +154,9 @@ export default function App() {
   const [groupBy, setGroupBy] = useState<GroupBy>('domain')
   const [cats, setCats] = useState<Set<Category>>(new Set(CATEGORIES))
   const [query, setQuery] = useState('')
-  const [topN, setTopN] = useState(120)
+  const compact = useMedia(COMPACT)
+  const [topN, setTopN] = useState(() => (matchMedia(PHONE).matches ? 50 : 120))
+  const [panelOpen, setPanelOpen] = useState(false) // bottom sheet on small screens
   const [view, setView] = useState<'map' | 'table'>('map')
   const [selected, setSelected] = useState<string | null>(null)
   const [cleanup, setCleanup] = useState<Set<string>>(new Set())
@@ -127,7 +177,7 @@ export default function App() {
   const [unpinToken, setUnpinToken] = useState(0)
   const [pinnedCount, setPinnedCount] = useState(0)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
-  const [menu, setMenu] = useState<'display' | 'filters' | 'select' | null>(null)
+  const [menu, setMenu] = useState<'display' | 'filters' | 'select' | 'more' | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
@@ -142,22 +192,63 @@ export default function App() {
     return () => clearTimeout(id)
   }, [notice])
 
-  const load = useCallback((msgs: MessageMeta[], src: Source, box: Mailbox | null = null) => {
+  /** Everything that belongs to one mailbox starts afresh: nothing may carry over to the next account. */
+  const resetMap = useCallback((opened?: Opened) => {
+    openRun.current++
+    if (streamRef.current !== opened?.stream) streamRef.current?.abort()
+    streamRef.current = opened?.stream ?? null
+    accountRef.current = opened?.connection ?? null
+    syncedOnce.current = null
+    backfillStarted.current = null
+    setAccount(opened?.account ?? null)
+    setComplete(Boolean(opened?.connection.complete))
+    setSyncing(false)
+    setStream(null)
+    setConnecting(false)
+    setProgress(null)
+    setError(null)
+    setSelected(null)
+    setPanelOpen(false)
+    setCleanup(new Set())
+    setCleaned(new Set())
+    setMulti(new Set())
+    setPopping(new Set())
+    setQuery('')
+    setFilters(NO_FILTERS)
+    setToast(null)
+    setPinnedCount(0)
+  }, [])
+
+  const load = useCallback((msgs: MessageMeta[], src: Source, box: Mailbox | null = null, opened?: Opened) => {
     if (!msgs.length) {
       setError('noSenders')
       setProgress(null)
       return
     }
+    resetMap(opened)
+    if (opened) setLastAccount(opened.account.id)
+    setResume(null)
     setMessages(msgs)
     setSource(src)
     setMailbox(box)
-    setProgress(null)
-    setError(null)
-    setSelected(null)
-    setCleanup(new Set())
-    setCleaned(new Set())
     setProvider(null)
-  }, [])
+  }, [resetMap])
+
+  /** Back to the start page. Accounts stay signed in and their maps stay on the device. */
+  const closeMap = () => {
+    resetMap()
+    setMailbox(null)
+    setMessages(null)
+  }
+
+  /** A background read of the open account failed. */
+  const readFailed = useCallback(
+    (err: unknown) => {
+      if (err instanceof AuthExpired) setAccount((a) => (a ? { ...a, expired: true } : a))
+      setNotice(t.failed(errorText(err, t)))
+    },
+    [t],
+  )
 
   const onFiles = useCallback(
     (files: File[]) => {
@@ -191,7 +282,7 @@ export default function App() {
       setConnecting(true)
       try {
         const { msgs, box } = await run()
-        if (!msgs.length) throw new Error(t.emptyMailbox)
+        if (!msgs.length) throw new MailError('empty')
         load(msgs, { kind: 'live', name: label, count: msgs.length }, box)
       } catch (err) {
         setConnectError(errorText(err, t))
@@ -210,36 +301,41 @@ export default function App() {
       const ctrl = new AbortController()
       streamRef.current = ctrl
       let shown = false
+      const id = accountId('gmail', email)
+      const connection: Connection = { getToken, throttle, limit, complete: false }
+      const show = (msgs: MessageMeta[]) => {
+        shown = true
+        load(msgs, { kind: 'live', name: 'Gmail', count: msgs.length }, box, { account: { id, kind: 'gmail', email, name, mode, syncedAt: Date.now() }, connection, stream: ctrl })
+        syncedOnce.current = id // just read
+      }
       try {
         setProgress({ label: t.readingGmail, done: 0, total: 1, messages: 0 })
         // checkpoint first, so nothing that arrives during the import is missed by the next sync
-        const profile = await gmailProfile(getToken, fetch, throttle)
+        connection.historyId = (await gmailProfile(getToken, fetch, throttle)).historyId
         const all = await fetchGmailMetadata(getToken, {
           limit,
           throttle,
           signal: ctrl.signal,
-          onProgress: (p) => (shown ? setStream(p) : setProgress({ label: t.readingGmail, done: p.done, total: p.total, messages: p.done })),
+          onProgress: (p) => {
+            if (ctrl.signal.aborted) return
+            if (shown) setStream(p)
+            else setProgress({ label: t.readingGmail, done: p.done, total: p.total, messages: p.done })
+          },
           onChunk: (msgs, p) => {
             if (ctrl.signal.aborted) return
             if (!shown) {
-              shown = true
-              load(msgs, { kind: 'live', name: 'Gmail', count: msgs.length }, box)
-              setAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, mode, syncedAt: Date.now() })
+              show(msgs)
               setStream(p)
-              setConnecting(false)
             } else setMessages((prev) => (prev ? [...prev, ...msgs] : msgs))
           },
         })
         if (ctrl.signal.aborted) return
-        if (!all.length) throw new Error(t.emptyMailbox)
-        if (!shown) {
-          load(all, { kind: 'live', name: 'Gmail', count: all.length }, box)
-          setAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, mode, syncedAt: Date.now() })
-        }
-        accountRef.current = { getToken, throttle, historyId: profile.historyId, limit, complete: all.length < limit }
-        setComplete(all.length < limit)
+        if (!all.length) throw new MailError('empty')
+        if (!shown) show(all)
+        connection.complete = all.length < limit
+        setComplete(connection.complete)
         setSource({ kind: 'live', name: 'Gmail', count: all.length })
-        await saveAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, historyId: profile.historyId, limit, messages: all, syncedAt: Date.now() })
+        await saveAccount({ id, kind: 'gmail', email, name, historyId: connection.historyId, limit, complete: connection.complete, messages: messagesRef.current, syncedAt: Date.now() })
       } catch (err) {
         if ((err as Error).name === 'AbortError' || ctrl.signal.aborted) return
         if (shown) setNotice(t.stoppedAt(num(messagesRef.current.length), errorText(err, t)))
@@ -247,14 +343,17 @@ export default function App() {
           setConnectError(errorText(err, t))
           setError(errorText(err, t))
           setProgress(null)
+          if (accountRef.current) readFailed(err)
         }
       } finally {
-        setConnecting(false)
-        setStream(null)
-        if (streamRef.current === ctrl) streamRef.current = null
+        if (streamRef.current === ctrl) {
+          streamRef.current = null
+          setConnecting(false)
+          setStream(null)
+        }
       }
     },
-    [load, t],
+    [load, readFailed, t],
   )
 
   /** Only what changed since the last visit (Gmail history), merged into the cached map. */
@@ -263,43 +362,48 @@ export default function App() {
       const ref = accountRef.current
       const acc = account
       if (!ref || !acc || syncing) return
+      const open = () => accountRef.current === ref
       setSyncing(true)
       try {
         const changes = ref.historyId ? await gmailChanges(ref.getToken, ref.historyId, fetch, ref.throttle) : null
+        if (!open()) return
         if (!changes) {
           // checkpoint expired (about a week without a visit): rebuild from scratch
           await fullGmailImport(acc.email, acc.name, ref.getToken, mailbox!, ref.throttle, ref.limit, acc.mode)
           return
         }
         const fresh = await fetchGmailMessages(ref.getToken, changes.added, { throttle: ref.throttle })
+        if (!open()) return
         ref.historyId = changes.historyId
         setMessages((prev) => (prev ? applyChanges(prev, changes, fresh) : prev))
-        setAccount((a) => (a ? { ...a, syncedAt: Date.now() } : a))
+        setAccount((a) => (a ? { ...a, syncedAt: Date.now(), expired: false } : a))
         if (!quiet || fresh.length) setNotice(fresh.length ? t.account.newMail(num(fresh.length)) : t.account.upToDate)
       } catch (err) {
-        setNotice(t.failed(errorText(err, t)))
+        if (open()) readFailed(err)
       } finally {
-        setSyncing(false)
+        if (open()) setSyncing(false)
       }
     },
-    [account, syncing, fullGmailImport, mailbox, t],
+    [account, syncing, fullGmailImport, mailbox, readFailed, t],
   )
 
   /** Open a Gmail account: cached map first (instant), then sync in the background; or a first full import. */
   const openGmail = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>) => {
+    async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>, known?: CachedAccount | null) => {
+      const run = ++openRun.current
       const id = accountId('gmail', email)
-      const throttle = new Throttle(30)
+      const throttle = new Throttle(30, FIRST_BURST)
       const box = gmailMailbox({ getToken, reauth, throttle })
-      const cached = await loadAccount(id)
-      setResume(null)
+      const cached = known ?? (await loadAccount(id))
+      if (run !== openRun.current) return
       if (cached?.messages.length) {
-        accountRef.current = { getToken, throttle, historyId: cached.historyId, limit: cached.limit, complete: cached.complete }
-        setComplete(Boolean(cached.complete))
-        load(cached.messages, { kind: 'live', name: 'Gmail', count: cached.messages.length }, box)
-        setAccount({ id, kind: 'gmail', email, name: name ?? cached.name, mode, syncedAt: cached.syncedAt })
+        load(cached.messages, { kind: 'live', name: 'Gmail', count: cached.messages.length }, box, {
+          account: { id, kind: 'gmail', email, name: name ?? cached.name, mode, syncedAt: cached.syncedAt },
+          connection: { getToken, throttle, historyId: cached.historyId, limit: cached.limit, complete: cached.complete },
+        })
         return
       }
+      setResume(null)
       setConnecting(true)
       await fullGmailImport(email, name, getToken, box, throttle, 2000, mode)
     },
@@ -307,7 +411,6 @@ export default function App() {
   )
 
   // background sync right after a cached map opens
-  const syncedOnce = useRef<string | null>(null)
   useEffect(() => {
     if (account?.kind === 'gmail' && mailbox && syncedOnce.current !== account.id && accountRef.current?.historyId) {
       syncedOnce.current = account.id
@@ -317,44 +420,120 @@ export default function App() {
 
   // keep the on-device cache in step with the map (actions, syncs, backfill); while streaming, save after every chunk
   const streaming = stream !== null
-  useEffect(() => {
-    if (!account || !messages || !accountRef.current) return
+  const saveOpen = useCallback(async () => {
     const ref = accountRef.current
-    const id = setTimeout(() => {
-      void saveAccount({ id: account.id, kind: account.kind, email: account.email, name: account.name, historyId: ref.historyId, limit: ref.limit, complete: ref.complete, messages, syncedAt: account.syncedAt })
-    }, streaming ? 2000 : 800)
+    if (!account || !messages || !ref) return
+    await saveAccount({ id: account.id, kind: account.kind, email: account.email, name: account.name, historyId: ref.historyId, limit: ref.limit, complete: ref.complete, messages, syncedAt: account.syncedAt })
+  }, [messages, account])
+  useEffect(() => {
+    const ref = accountRef.current
+    if (!ref) return
+    // a map that was closed meanwhile was saved then, or erased by logging out
+    const id = setTimeout(() => accountRef.current === ref && void saveOpen(), streaming ? 2000 : 800)
     return () => clearTimeout(id)
-  }, [messages, account, streaming])
+  }, [saveOpen, streaming])
+
+  // the account menu and the start page list every account kept here
+  const openId = account?.id
+  useEffect(() => {
+    let live = true
+    void listAccounts().then((list) => live && setSaved(list))
+    return () => {
+      live = false
+    }
+  }, [openId])
+  const accounts = useMemo(() => {
+    const list = [...saved, ...(googleCfg?.accounts ?? []).map((a) => accountRefOf(accountId('gmail', a.email))), ...(account ? [accountRefOf(account.id)] : [])]
+    return [...new Map(list.filter((a) => a.kind === 'gmail' || msClientId).map((a) => [a.id, a])).values()]
+  }, [saved, googleCfg, account])
+
+  const startup = useRef({ cancelled: false })
+  /** Leave the opening screen by hand when Google or the network is too slow. */
+  const cancelOpening = () => {
+    startup.current.cancelled = true
+    openRun.current++
+    if (!messages) streamRef.current?.abort()
+    setOpening(null)
+    setConnecting(false)
+    setProgress(null)
+  }
+
+  // Back from a sign-in page with the browser's Back button: this page is restored as it was left
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && (setOpening((o) => (o === 'map' ? o : null)), setProgress(null), setConnecting(false))
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
+
+  const goToGoogle = async (hint?: string) => {
+    setOpening('google')
+    await saveOpen()
+    startGoogleLogin(hint)
+  }
 
   /** Startup: stay signed in through the server session, or offer to resume a cached account. */
   useEffect(() => {
     let live = true
+    const run = (startup.current = { cancelled: false })
+    const active = () => live && !run.cancelled
     const params = new URLSearchParams(location.search)
     const auth = params.get('auth')
+    let failure: string | null = null
     if (auth) {
       history.replaceState(null, '', location.pathname)
-      if (auth !== 'google') setError(t.authErrors[auth] ?? t.errors.generic!)
+      if (auth !== 'google') setError((failure = t.authErrors[auth] ?? t.errors.generic!))
     }
     void (async () => {
-      const status = await googleStatus()
-      if (!live) return
-      setGoogleCfg(status)
-      if (status.signedIn && status.email) {
-        const email = status.email
-        await openGmail(email, status.name ?? undefined, serverTokenSource(), 'server', async () => startGoogleLogin(email))
-        return
+      if (fromMicrosoft) {
+        try {
+          const session = await finishOutlookRedirect(msClientId!)
+          if (!active()) return
+          if (session) {
+            void googleStatus().then((status) => live && setGoogleCfg(status)) // "Add account" and the switcher need it
+            await openOutlook(session.email, session.name, session.getToken)
+            return
+          }
+        } catch (err) {
+          failure = errorText(err, t)
+          if (!active()) return
+        }
       }
       const last = lastAccountId()
-      const cached = last ? await loadAccount(last) : null
-      if (live && cached?.kind === 'outlook' && msClientId) {
-        const session = await resumeOutlook(msClientId).catch(() => null)
-        if (live && session && accountId('outlook', session.email) === cached.id) {
-          await openOutlook(session.email, session.name, session.getToken)
+      const lastRef = last ? accountRefOf(last) : null
+      // probably signed in: ask for the account and its token at once instead of one after the other
+      const session = auth === 'google' ? await googleSession() : lastRef?.kind === 'gmail' ? await googleSession(lastRef.email) : null
+      if (!active()) return
+      const google = session ? { configured: true, signedIn: true, ...session } : googleStatus()
+      void Promise.resolve(google).then((status) => live && setGoogleCfg(status))
+      const openServerGmail = (email: string, name: string | null) => openGmail(email, name ?? undefined, serverTokenSource(email, session ?? undefined), 'server', async () => startGoogleLogin(email))
+      if (session) {
+        await openServerGmail(session.email, session.name)
+        return
+      }
+      if (lastRef?.kind === 'outlook' && msClientId) {
+        const outlook = await resumeOutlook(msClientId, lastRef.email).catch(() => null)
+        if (!active()) return
+        if (outlook) {
+          await openOutlook(outlook.email, outlook.name, outlook.getToken)
           return
         }
       }
-      if (live && cached) setResume(cached)
-    })()
+      const status = await google
+      if (!active()) return
+      // the account that was open last, never another one in its place
+      const known = auth === 'google' || !lastRef ? status : status.accounts?.find((a) => lastRef.kind === 'gmail' && a.email.toLowerCase() === lastRef.email)
+      if (known?.email) {
+        await openServerGmail(known.email, known.name)
+        return
+      }
+      const cached = last ? await loadAccount(last) : null
+      if (active() && cached) setResume(cached)
+    })().finally(() => {
+      if (!active()) return
+      setOpening(null)
+      if (failure && accountRef.current) setNotice(failure)
+      else if (failure) setError(failure)
+    })
     return () => {
       live = false
     }
@@ -366,7 +545,7 @@ export default function App() {
   const onGoogle = gmailClientId
     ? async (limit: number, hint?: string) => {
         if (googleCfg?.configured) {
-          startGoogleLogin(hint)
+          goToGoogle(hint)
           return
         }
         setConnectError(null)
@@ -383,7 +562,7 @@ export default function App() {
           const cached = await loadAccount(id)
           if (cached?.messages.length) await openGmail(profile.emailAddress, undefined, getToken, 'popup', reauth)
           else {
-            const throttle = new Throttle(30)
+            const throttle = new Throttle(30, FIRST_BURST)
             await fullGmailImport(profile.emailAddress, undefined, getToken, gmailMailbox({ getToken, reauth, throttle }), throttle, limit, 'popup')
           }
         } catch (err) {
@@ -408,7 +587,7 @@ export default function App() {
     streamRef.current = ctrl
     try {
       if (acc.kind === 'outlook' && ref.outlookToken) {
-        const all = await fetchOutlookMetadata(await ref.outlookToken(), { limit: Number.POSITIVE_INFINITY, onProgress: (p) => setStream({ done: p.done, total: 0, all: true }) })
+        const all = await fetchOutlookMetadata(await ref.outlookToken(), { limit: Number.POSITIVE_INFINITY, onProgress: (p) => !ctrl.signal.aborted && setStream({ done: p.done, total: 0, all: true }) })
         if (ctrl.signal.aborted) return
         setMessages(all)
         ref.limit = all.length
@@ -424,13 +603,14 @@ export default function App() {
           signal: ctrl.signal,
           chunkEvery: 3000,
           onProgress: (p) => {
+            if (ctrl.signal.aborted) return
             // re-render at most twice a second, not once per message
             if (Date.now() - lastTick < 500 && p.done < missing.length) return
             lastTick = Date.now()
             const rate = p.done / Math.max(1, (Date.now() - started) / 1000)
             setStream({ done: ids.length - missing.length + p.done, total: ids.length, eta: p.done > 30 ? (missing.length - p.done) / rate / 60 : undefined, all: true })
           },
-          onChunk: (msgs) => setMessages((prev) => (prev ? [...prev, ...msgs] : msgs)),
+          onChunk: (msgs) => !ctrl.signal.aborted && setMessages((prev) => (prev ? [...prev, ...msgs] : msgs)),
         })
         if (ctrl.signal.aborted) return
         ref.limit = ids.length
@@ -441,22 +621,23 @@ export default function App() {
       setAccount((a) => (a ? { ...a, syncedAt: Date.now() } : a))
       setNotice(t.account.allLoaded(num(messagesRef.current.length)))
     } catch (err) {
-      if ((err as Error).name !== 'AbortError' && !ctrl.signal.aborted) setNotice(t.failed(errorText(err, t)))
+      if ((err as Error).name !== 'AbortError' && !ctrl.signal.aborted) readFailed(err)
     } finally {
       if (streamRef.current === ctrl) {
         streamRef.current = null
         setStream(null)
       }
     }
-  }, [account, syncing, t])
+  }, [account, syncing, readFailed, t])
 
   // after the first screen of mail (or a cached map and its sync), keep loading the rest
-  const backfillStarted = useRef<string | null>(null)
   useEffect(() => {
-    if (!account || !mailbox || syncing || stream || complete || connecting) return
+    if (!account || account.expired || !mailbox || syncing || stream || complete || connecting) return
     if (backfillStarted.current === account.id) return
-    backfillStarted.current = account.id
-    const id = setTimeout(() => void backfill(), 1500)
+    const id = setTimeout(() => {
+      backfillStarted.current = account.id // only now: a sync that starts first cancels this timer
+      void backfill()
+    }, 1500)
     return () => clearTimeout(id)
   }, [account, mailbox, syncing, stream, complete, connecting, backfill])
 
@@ -465,93 +646,166 @@ export default function App() {
     void backfill()
   }
 
-  /** Log out: revoke Google's grant, erase this mailbox from the device, back to the start screen. */
-  const logout = async () => {
-    streamRef.current?.abort()
-    if (account?.kind === 'outlook' && msClientId) await outlookLogout(msClientId)
-    else if (account?.mode === 'server') await googleLogout()
-    if (account) await deleteAccount(account.id)
-    accountRef.current = null
-    syncedOnce.current = null
-    backfillStarted.current = null
-    setComplete(false)
-    setAccount(null)
-    setStream(null)
-    setMailbox(null)
-    setMessages(null)
-    setGoogleCfg((c) => (c ? { ...c, signedIn: false, email: null, name: null } : c))
-  }
-
-  /** Outlook: newest `limit` messages from Graph (fast pages of 250), streamed into the map and cached. */
-  const fetchOutlookInto = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenSource, limit: number, replace: boolean) => {
-      const token = await getToken()
-      const msgs = await fetchOutlookMetadata(token, { limit, onProgress: (p) => (replace ? setStream(p) : setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done })) })
-      if (!msgs.length) throw new Error(t.emptyMailbox)
-      const id = accountId('outlook', email)
-      const box = outlookMailbox(getToken)
-      accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit, outlookToken: getToken, complete: msgs.length < limit }
-      setComplete(msgs.length < limit)
-      if (replace) setMessages(msgs)
-      else load(msgs, { kind: 'live', name: 'Outlook', count: msgs.length }, box)
-      setAccount({ id, kind: 'outlook', email, name, mode: 'server', syncedAt: Date.now() })
-      setSource({ kind: 'live', name: 'Outlook', count: msgs.length })
-      await saveAccount({ id, kind: 'outlook', email, name, limit, messages: msgs, syncedAt: Date.now() })
-      return msgs.length
+  /** Outlook has no list of changes to ask for: read the open mailbox again. */
+  const syncOutlook = useCallback(
+    async (quiet = false) => {
+      const ref = accountRef.current
+      if (!ref?.outlookToken) return
+      const open = () => accountRef.current === ref
+      // a complete mailbox is read in full again; stopping at the old size would count as incomplete and load everything twice
+      const limit = ref.complete ? Number.POSITIVE_INFINITY : ref.limit
+      setSyncing(true)
+      try {
+        const msgs = await fetchOutlookMetadata(await ref.outlookToken(), { limit, onProgress: (p) => open() && setStream(Number.isFinite(limit) ? p : { done: p.done, total: 0, all: true }) })
+        if (!open()) return
+        if (!msgs.length) throw new MailError('empty')
+        ref.complete = msgs.length < limit
+        if (ref.complete) ref.limit = msgs.length
+        setComplete(ref.complete)
+        setMessages(msgs)
+        setSource({ kind: 'live', name: 'Outlook', count: msgs.length })
+        setAccount((a) => (a ? { ...a, syncedAt: Date.now(), expired: false } : a))
+        if (!quiet) setNotice(t.account.upToDate)
+      } catch (err) {
+        if (open()) readFailed(err)
+      } finally {
+        if (open()) {
+          setSyncing(false)
+          setStream(null)
+        }
+      }
     },
-    [load, t],
+    [readFailed, t],
   )
 
   /** Open an Outlook account: cached map first, then a fresh read in the background. */
   const openOutlook = useCallback(
-    async (email: string, name: string | undefined, getToken: TokenSource) => {
+    async (email: string, name: string | undefined, getToken: TokenSource, known?: CachedAccount | null) => {
+      const run = ++openRun.current
       const id = accountId('outlook', email)
-      const cached = await loadAccount(id)
-      setResume(null)
+      const cached = known ?? (await loadAccount(id))
+      if (run !== openRun.current) return
+      const box: Mailbox = { ...outlookMailbox(getToken), reauth: () => redirectToMicrosoft(msClientId!, email) }
+      const show = (messages: MessageMeta[], limit: number, complete: boolean | undefined, syncedAt: number) =>
+        load(messages, { kind: 'live', name: 'Outlook', count: messages.length }, box, {
+          account: { id, kind: 'outlook', email, name: name ?? cached?.name, mode: 'server', syncedAt },
+          connection: { getToken: async () => getToken(), throttle: new Throttle(30), limit, outlookToken: getToken, complete },
+        })
       if (cached?.messages.length) {
-        accountRef.current = { getToken: async () => getToken(), throttle: new Throttle(30), limit: cached.limit, outlookToken: getToken, complete: cached.complete }
-        setComplete(Boolean(cached.complete))
-        load(cached.messages, { kind: 'live', name: 'Outlook', count: cached.messages.length }, outlookMailbox(getToken))
-        setAccount({ id, kind: 'outlook', email, name: name ?? cached.name, mode: 'server', syncedAt: cached.syncedAt })
-        setSyncing(true)
-        try {
-          await fetchOutlookInto(email, name, getToken, cached.limit, true)
-        } catch (err) {
-          setNotice(t.failed(errorText(err, t)))
-        } finally {
-          setSyncing(false)
-          setStream(null)
-        }
+        show(cached.messages, cached.limit, cached.complete, cached.syncedAt)
+        await syncOutlook(true)
         return
       }
+      setResume(null)
       setConnecting(true)
       try {
-        await fetchOutlookInto(email, name, getToken, 2000, false)
+        const limit = 2000
+        const msgs = await fetchOutlookMetadata(await getToken(), { limit, onProgress: (p) => run === openRun.current && setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done }) })
+        if (run !== openRun.current) return
+        if (!msgs.length) throw new MailError('empty')
+        const all = msgs.length < limit
+        show(msgs, all ? msgs.length : limit, all, Date.now())
       } catch (err) {
+        if (run !== openRun.current) return
         setConnectError(errorText(err, t))
+        setError(errorText(err, t))
         setProgress(null)
-      } finally {
         setConnecting(false)
       }
     },
-    [load, fetchOutlookInto, t],
+    [load, syncOutlook, t],
   )
 
+  /** One click: the other account's map opens from this device, then syncs. */
+  const switchTo = async (to: AccountRef) => {
+    await saveOpen()
+    if (to.kind === 'gmail' && googleCfg && !googleCfg.configured) {
+      void onGoogle?.(2000, to.email)
+      return
+    }
+    const cached = await loadAccount(to.id)
+    if (!cached?.messages.length) {
+      closeMap()
+      setOpening('map')
+    }
+    if (to.kind === 'gmail') await openGmail(to.email, undefined, serverTokenSource(to.email), 'server', async () => startGoogleLogin(to.email), cached)
+    else if (msClientId) await openOutlook(to.email, undefined, outlookTokens(msClientId, to.email), cached)
+    setOpening((o) => (o === 'map' ? null : o))
+  }
+
+  /** Log out of the open account only: end its access, erase its mailbox from the device, then open the next account. */
+  const logout = async () => {
+    if (!account) return
+    const gone = account
+    const next = accounts.find((a) => a.id !== gone.id && (a.kind === 'outlook' || googleCfg?.configured))
+    streamRef.current?.abort()
+    accountRef.current = null // nothing may save this mailbox again
+    if (gone.kind === 'outlook' && msClientId) await outlookLogout(msClientId, gone.email)
+    else if (gone.mode === 'server') await googleLogout(gone.email)
+    await deleteAccount(gone.id)
+    setSaved((list) => list.filter((a) => a.id !== gone.id))
+    if (gone.kind === 'gmail')
+      setGoogleCfg((c) => {
+        const left = (c?.accounts ?? []).filter((a) => a.email.toLowerCase() !== gone.email.toLowerCase())
+        return c && { ...c, signedIn: left.length > 0, email: left[0]?.email ?? null, name: left[0]?.name ?? null, accounts: left }
+      })
+    if (next) {
+      setNotice(t.account.loggedOut(gone.email))
+      await switchTo(next)
+    } else {
+      setOpening(null)
+      closeMap()
+    }
+  }
+
+  const pickProvider = (p: Provider) => {
+    setConnectError(null)
+    setProvider(p)
+    if (p.id === 'outlook' && msClientId) prepareOutlook(msClientId)
+  }
+
+  const popupRef = useRef<AbortController | null>(null)
+  const [popupOpen, setPopupOpen] = useState(false)
+  /** Stop waiting for Microsoft's popup; whatever it still sends is ignored. */
+  const leavePopup = () => {
+    popupRef.current?.abort()
+    setPopupOpen(false)
+    setConnecting(false)
+    setProgress(null)
+  }
   const onMicrosoft = msClientId
     ? async () => {
+        const ctrl = (popupRef.current = new AbortController())
         setConnectError(null)
         setConnecting(true)
+        setPopupOpen(true)
         try {
-          setProgress({ label: t.waitMicrosoft, done: 0, total: 1, messages: 0 })
-          const session = await requestOutlookToken(msClientId!)
+          const session = await requestOutlookToken(msClientId!, ctrl.signal)
+          if (ctrl.signal.aborted) return
+          setPopupOpen(false)
+          setProgress({ label: t.readingOutlook, done: 0, total: 1, messages: 0 })
           await openOutlook(session.email, session.name, session.getToken)
         } catch (err) {
+          if (ctrl.signal.aborted) return
           setConnectError(errorText(err, t))
-          setProgress(null)
-          setConnecting(false)
+          leavePopup()
         }
       }
     : undefined
+  /** Microsoft's sign-in page in this window, without a popup. */
+  const goToMicrosoft = async (email?: string) => {
+    leavePopup()
+    setConnectError(null)
+    setOpening('microsoft')
+    try {
+      await saveOpen()
+      await redirectToMicrosoft(msClientId!, email)
+    } catch (err) {
+      setOpening(null)
+      if (provider) setConnectError(errorText(err, t))
+      else setError(errorText(err, t))
+    }
+  }
 
   const onImap = (f: ImapForm) =>
     connect((provider && (t.providerName[provider.id] ?? provider.name)) || f.host, async () => {
@@ -577,10 +831,25 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // a newly opened sender starts at its top, wherever the list was scrolled to
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    panel.scrollTop = 0 // the sheet scrolls here,
+    panel.parentElement!.scrollTop = 0 // the desktop column scrolls its aside
+  }, [selected])
+
+  const select = (key: string | null) => {
+    setSelected(key)
+    setPanelOpen(key !== null)
+  }
+
   const popSender = (key: string, label: string) => {
     setSelected(null)
     setPopping((p) => new Set(p).add(key))
     setTimeout(() => {
+      if (mailboxRef.current !== mailbox) return // another account is open now
       setPopping((p) => {
         const n = new Set(p)
         n.delete(key)
@@ -593,6 +862,8 @@ export default function App() {
   /** After the provider confirmed an action: update the loaded headers, pop emptied senders. */
   const onApplied = (key: string, label: string, action: MailAction, emails: string[], count: number, ids?: string[]) => {
     setNotice(t.doneAction(action, num(count)))
+    // finished after a switch: the other account's mail is not touched, and this one learns of it on its next sync
+    if (mailboxRef.current !== mailbox) return
     const removes = action === 'archive' || action === 'trash' || action === 'spam'
     if (ids || !removes) {
       setMessages((prev) => (prev ? applyToMessages(prev, emails, action, ids ? new Set(ids) : undefined) : prev))
@@ -602,6 +873,7 @@ export default function App() {
     setSelected((sel) => (sel === key ? null : sel))
     setPopping((p) => new Set(p).add(key))
     setTimeout(() => {
+      if (mailboxRef.current !== mailbox) return
       setPopping((p) => {
         const n = new Set(p)
         n.delete(key)
@@ -657,12 +929,16 @@ export default function App() {
   const filtered = useMemo(() => all.filter((s) => cats.has(s.category) && !cleaned.has(s.key) && passes(s, filters, refTime)), [all, cats, cleaned, filters, refTime])
   const gmailTabs = useMemo(() => [...new Set(all.map((s) => s.gmailCategory).filter((x): x is string => Boolean(x)))].sort(), [all])
   const stats = useMemo(() => insights(all.filter((s) => !cleaned.has(s.key)), cleanup), [all, cleaned, cleanup])
-  const shown = useMemo(() => filtered.slice(0, topN), [filtered, topN])
   const q = query.trim().toLowerCase()
   const matches = useMemo(
     () => (q ? new Set(filtered.filter((s) => s.label.toLowerCase().includes(q) || s.domain.includes(q) || s.emails.some((e) => e.includes(q))).map((s) => s.key)) : null),
     [filtered, q],
   )
+  /** The biggest senders, plus smaller ones the search finds: a match must never be missing from the map. */
+  const shown = useMemo(() => {
+    const top = filtered.slice(0, topN)
+    return matches && q.length > 1 ? [...top, ...filtered.slice(topN).filter((s) => matches.has(s.key)).slice(0, SEARCH_EXTRA)] : top
+  }, [filtered, topN, matches, q])
   const candidates = useMemo(() => [...filtered].filter((s) => s.category !== 'people').sort((a, b) => cleanupScore(b) - cleanupScore(a)).filter((s) => cleanupScore(s) > 0.5).slice(0, 12), [filtered])
   const cleanupList = useMemo(() => all.filter((s) => cleanup.has(s.key)), [all, cleanup])
   const selectedSender = selected ? all.find((s) => s.key === selected) ?? null : null
@@ -683,6 +959,31 @@ export default function App() {
       return next
     })
 
+  const connectDialog = (
+    <ConnectDialog
+      staySignedIn={Boolean(googleCfg?.configured)}
+      provider={provider}
+      onClose={() => {
+        if (popupOpen) leavePopup()
+        if (popupOpen || !connecting) setProvider(null)
+      }}
+      onImap={onImap}
+      onGoogle={onGoogle}
+      onMicrosoft={onMicrosoft}
+      onMicrosoftHere={popupOpen ? () => void goToMicrosoft() : undefined}
+      busy={connecting}
+      error={connectError ?? (connecting && progress ? `${progress.label} ${progress.messages ? t.soFar(num(progress.messages)) : ''}` : null)}
+    />
+  )
+
+  if (opening === 'google' || opening === 'microsoft' || (!messages && (opening || (connecting && !provider)))) {
+    return (
+      <I18nContext.Provider value={i18n}>
+        <OpeningScreen label={t.opening[opening ?? 'map']} progress={progress} onCancel={cancelOpening} />
+      </I18nContext.Provider>
+    )
+  }
+
   if (!messages) {
     return (
       <I18nContext.Provider value={i18n}>
@@ -694,31 +995,22 @@ export default function App() {
               ? {
                   email: resume.email,
                   count: resume.messages.length,
-                  onContinue: () => (resume.kind === 'outlook' ? onMicrosoft?.() : googleCfg?.configured ? startGoogleLogin(resume.email) : onGoogle?.(resume.limit, resume.email)),
+                  onContinue: () => (resume.kind === 'outlook' ? msClientId && void goToMicrosoft(resume.email) : googleCfg?.configured ? goToGoogle(resume.email) : onGoogle?.(resume.limit, resume.email)),
                   onForget: async () => {
                     await deleteAccount(resume.id)
+                    setSaved((list) => list.filter((a) => a.id !== resume.id))
                     setResume(null)
                   },
                 }
               : null
           }
-          onProvider={(p) => {
-            setConnectError(null)
-            setProvider(p)
-          }}
+          accounts={accounts.filter((a) => a.id !== resume?.id)}
+          onAccount={(a) => void switchTo(a)}
+          onProvider={pickProvider}
           progress={connecting ? null : progress}
           error={error === 'noSenders' ? t.noSenders : error}
         />
-        <ConnectDialog
-          staySignedIn={Boolean(googleCfg?.configured)}
-          provider={provider}
-          onClose={() => !connecting && setProvider(null)}
-          onImap={onImap}
-          onGoogle={onGoogle}
-          onMicrosoft={onMicrosoft}
-          busy={connecting}
-          error={connectError ?? (connecting && progress ? `${progress.label} ${progress.messages ? t.soFar(num(progress.messages)) : ''}` : null)}
-        />
+        {connectDialog}
       </I18nContext.Provider>
     )
   }
@@ -727,54 +1019,124 @@ export default function App() {
 
   const sourceText = source.kind === 'demo' ? t.demoInbox : source.kind === 'file' ? source.name : t.newest(source.name, num(source.count))
 
+  // the toolbar shows these on a desktop; small screens have them inside the menus
+  const rangeControl = (
+    <div role="radiogroup" aria-label={t.timeRange} className="flex shrink-0 rounded-xl border border-line-strong p-0.5 text-[13px]">
+      {RANGES.map((d) => (
+        <button key={String(d)} type="button" role="radio" aria-checked={range === d} onClick={() => setRange(d)} className={`press min-h-9 max-lg:min-h-11 max-lg:flex-1 rounded-lg px-2.5 font-medium ${range === d ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+          {t.ranges[d === null ? 'all' : String(d)]}
+        </button>
+      ))}
+    </div>
+  )
+  const typeControl = (
+    <div role="group" aria-label={t.typeFilter} className="flex shrink-0 gap-1.5 flex-wrap">
+      {CATEGORIES.map((c) => {
+        const on = cats.has(c)
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={on}
+            title={t.cat[c].hint}
+            onClick={() => toggleCat(c)}
+            className={`press inline-flex min-h-10 max-lg:min-h-11 items-center gap-2 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-line-strong bg-surface text-ink' : 'border-dashed border-line text-ink-3 line-through'}`}
+          >
+            <Dot category={c} size={9} />
+            {t.cat[c].label}
+            <span className="tabular text-ink-3">{counts[c]}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+  const groupControl = (
+    <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
+      {(['domain', 'sender'] as const).map((g) => (
+        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-9 max-lg:min-h-11 max-lg:flex-1 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+          {g === 'domain' ? t.byCompany : t.byAddress}
+        </button>
+      ))}
+    </div>
+  )
+  const topControl = (
+    <label className="flex items-center gap-1.5 max-lg:justify-between max-lg:px-2.5 text-[13px] text-ink-2">
+                  {t.show}
+                  <select value={topN} onChange={(e) => setTopN(Number(e.target.value))} className="min-h-9 max-lg:min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                    <option value={50}>{t.top(50)}</option>
+                    <option value={120}>{t.top(120)}</option>
+                    <option value={250}>{t.top(250)}</option>
+                    <option value={100000}>{t.all}</option>
+                  </select>
+                </label>
+  )
+  const section = (label: string, control: ReactNode) => (
+    <div className="mb-4 px-2.5">
+      <p className="mb-1.5 text-[13px] font-medium">{label}</p>
+      {control}
+    </div>
+  )
+  const filterCount = activeFilterCount(filters) + (compact ? Number(range !== null) + Number(cats.size < CATEGORIES.length) : 0)
+  const partial = view === 'map' && !q && filtered.length > topN ? t.showing(num(topN), num(filtered.length)) : ''
+  const statItems = [
+    [t.stats.messages, num(summary.messages)],
+    [t.stats.senders, num(summary.senders)],
+    [t.stats.lists, pct(summary.bulkShare)],
+    [t.stats.unsub, num(summary.unsubscribable)],
+    [t.stats.unread, pct(summary.messages ? summary.unread / summary.messages : 0)],
+  ]
+  const themeButton = (
+    <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-9 max-lg:size-11 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
+      {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  )
+  const status =
+    syncing && !stream ? (
+      <span role="status" className="inline-flex items-center gap-1.5 text-accent">
+        <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-accent" /> {t.account.syncing}
+      </span>
+    ) : stream ? (
+      <span role="status" className="tabular inline-flex items-center gap-1.5 text-accent">
+        <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-accent" /> {stream.all ? t.account.backfill(num(stream.done), stream.total ? num(stream.total) : '', stream.eta ? minutes(stream.eta) : undefined) : t.loadingMore(num(stream.done), num(stream.total))}
+      </span>
+    ) : (
+      sourceText
+    )
+
   return (
     <I18nContext.Provider value={i18n}>
-    <div className="aurora flex min-h-dvh flex-col lg:h-dvh">
-      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <img src="/favicon.svg" alt="" className="size-9 rounded-xl" />
+    <LogosContext.Provider value={logos}>
+    <div className="aurora flex h-dvh flex-col overflow-hidden">
+      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 py-2 sm:px-6 lg:gap-y-3 lg:py-3">
+        <div className="flex min-w-0 items-center gap-3 max-sm:gap-2.5">
+          <img src="/favicon.svg" alt="" className="size-9 rounded-xl max-sm:size-8" />
           <div className="min-w-0">
-            <p className="font-display text-[22px] leading-none">
+            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px] max-sm:rtl:text-[16px]">
               {t.brand.before}
               <em className="text-accent">{t.brand.em}</em>
               {t.brand.after}
             </p>
-            <p className="truncate text-[12px] text-ink-3">
-              {syncing && !stream ? (
-                <span role="status" className="inline-flex items-center gap-1.5 text-accent">
-                  <span className="inline-block size-2 animate-pulse rounded-full bg-accent" /> {t.account.syncing}
-                </span>
-              ) : stream ? (
-                <span role="status" className="tabular inline-flex items-center gap-1.5 text-accent">
-                  <span className="inline-block size-2 animate-pulse rounded-full bg-accent" /> {stream.all ? t.account.backfill(num(stream.done), stream.total ? num(stream.total) : '', stream.eta ? minutes(stream.eta) : undefined) : t.loadingMore(num(stream.done), num(stream.total))}
-                </span>
-              ) : (
-                sourceText
-              )}
+            <p className="truncate text-[12px] text-ink-3 max-sm:hidden">
+              {status}
+              {compact && partial && ` · ${partial}`}
             </p>
           </div>
         </div>
-        <dl className="tabular order-3 flex w-full gap-6 overflow-x-auto text-[13px] sm:order-none sm:w-auto">
-          {[
-            [t.stats.messages, num(summary.messages)],
-            [t.stats.senders, num(summary.senders)],
-            [t.stats.lists, pct(summary.bulkShare)],
-            [t.stats.unsub, num(summary.unsubscribable)],
-            [t.stats.unread, pct(summary.messages ? summary.unread / summary.messages : 0)],
-          ].map(([k, v]) => (
+        <dl className="tabular hidden gap-6 text-[13px] lg:flex">
+          {statItems.map(([k, v]) => (
             <div key={k} className="shrink-0">
               <dt className="text-[11.5px] text-ink-3">{k}</dt>
               <dd className="text-[16px] font-semibold">{v}</dd>
             </div>
           ))}
         </dl>
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5 max-sm:gap-0.5">
           <div className="relative">
-            <Button size="sm" variant="ghost" onClick={() => setExportOpen((v) => !v)} aria-expanded={exportOpen} aria-haspopup="menu">
-              <Download size={15} /> <span className="hidden sm:inline">{t.export}</span> <ChevronDown size={14} />
+            <Button size="sm" variant="ghost" onClick={() => setExportOpen((v) => !v)} aria-expanded={exportOpen} aria-haspopup="dialog" aria-label={t.export}>
+              <Download size={16} /> <span className="hidden sm:inline">{t.export}</span> <ChevronDown size={14} className="max-sm:hidden" />
             </Button>
             {exportOpen && (
-              <div role="menu" className="enter absolute end-0 top-11 z-30 w-72 rounded-2xl border border-line bg-surface p-1.5 shadow-pop" onMouseLeave={() => setExportOpen(false)}>
+              <Popover onClose={() => setExportOpen(false)} width="w-80">
                 {[
                   { icon: <Sheet size={15} />, label: t.exportItems.csv, hint: cleanupList.length ? t.exportItems.csvCleanup : t.exportItems.csvAll, disabled: false, run: () => download('inbox-senders.csv', toCsv(cleanupList.length ? cleanupList : filtered), 'text/csv;charset=utf-8') },
                   { icon: <Filter size={15} />, label: t.exportItems.gmail, hint: cleanupList.length ? t.exportItems.gmailHint : t.exportItems.needsCleanup, disabled: !cleanupList.length, run: () => download('gmail-filters.xml', toGmailFilters(cleanupList), 'application/xml') },
@@ -784,13 +1146,12 @@ export default function App() {
                   <button
                     key={item.label}
                     type="button"
-                    role="menuitem"
                     disabled={item.disabled}
                     onClick={() => {
                       setExportOpen(false)
                       void item.run()
                     }}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-surface-2 disabled:opacity-45"
+                    className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-surface-2 disabled:opacity-45 max-lg:py-3"
                   >
                     <span className="mt-0.5 text-accent">{item.icon}</span>
                     <span>
@@ -799,105 +1160,120 @@ export default function App() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </Popover>
             )}
           </div>
           {account ? (
-            <AccountMenu email={account.email} name={account.name} syncedAt={account.syncedAt} staySignedIn={account.mode === 'server'} busy={syncing || Boolean(stream)} complete={complete} onSync={() => {
-                if (account.kind === 'outlook' && accountRef.current?.outlookToken) {
-                  const getToken = accountRef.current.outlookToken
-                  setSyncing(true)
-                  void fetchOutlookInto(account.email, account.name, getToken, accountRef.current.limit, true)
-                    .then(() => setNotice(t.account.upToDate))
-                    .catch((err) => setNotice(t.failed(errorText(err, t))))
-                    .finally(() => {
-                      setSyncing(false)
-                      setStream(null)
-                    })
-                } else void syncGmail()
-              }} onOlder={() => void loadOlder()} onLogout={() => void logout()} />
+            <AccountMenu
+              account={account}
+              others={accounts.filter((a) => a.id !== account.id)}
+              busy={syncing || Boolean(stream)}
+              complete={complete}
+              onSync={() => void (account.kind === 'outlook' ? syncOutlook() : syncGmail())}
+              onOlder={loadOlder}
+              onSignIn={() => void (account.kind === 'outlook' ? goToMicrosoft(account.email) : googleCfg?.configured ? goToGoogle(account.email) : onGoogle?.(2000, account.email))}
+              onSwitch={(a) => void switchTo(a)}
+              onAdd={(id) => {
+                if (id === 'other') void saveOpen().then(closeMap)
+                else pickProvider(PROVIDERS.find((p) => p.id === id)!)
+              }}
+              onLogout={() => void logout()}
+            />
           ) : (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                streamRef.current?.abort()
-                setStream(null)
-                setMessages(null)
-                setMailbox(null)
-              }}
+              onClick={closeMap}
               title={t.newImportHint}
             >
-              <RotateCcw size={15} /> <span className="hidden sm:inline">{t.newImport}</span>
+              <RotateCcw size={16} /> <span className="max-sm:sr-only">{t.newImport}</span>
             </Button>
           )}
           <span className="hidden md:inline-flex">
             <InstallButton />
           </span>
-          <LangSwitch />
-          <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-9 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
-            {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
+          <span className="hidden items-center gap-1.5 sm:flex">
+            <LangSwitch />
+            {themeButton}
+          </span>
+          <span className="sm:hidden">
+            <Button size="sm" variant="ghost" className="w-11" onClick={() => setMenu(menu === 'more' ? null : 'more')} aria-expanded={menu === 'more'} aria-label={t.more}>
+              <Ellipsis size={18} />
+            </Button>
+            {menu === 'more' && (
+              <Popover onClose={() => setMenu(null)}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <LangSwitch />
+                  {themeButton}
+                </div>
+                <div className="mt-3">
+                  <InstallButton />
+                </div>
+              </Popover>
+            )}
+          </span>
         </div>
+        <p className="w-full text-[12px] text-ink-3 sm:hidden [overflow-wrap:anywhere]">
+          {status}
+          {partial && ` · ${partial}`}
+        </p>
       </header>
 
-      <div className="glass relative z-10 flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line px-4 py-2.5 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:overflow-visible">
-        <label className="relative flex min-w-[180px] flex-1 shrink-0 items-center sm:max-w-xs">
+      <div className="glass relative z-10 flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 sm:px-6 lg:py-2.5">
+        <label className="relative flex min-w-0 flex-1 items-center max-md:basis-[calc(100%-120px)] lg:min-w-[180px] lg:max-w-xs">
           <Search size={15} className="pointer-events-none absolute start-3 text-ink-3" />
           <span className="sr-only">{t.searchLabel}</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.search}
-            className="min-h-10 w-full rounded-xl border border-line-strong bg-surface-2 ps-9 pe-9 text-[13.5px] outline-none focus:border-accent"
+            className="min-h-10 w-full rounded-xl border border-line-strong bg-surface-2 ps-9 pe-10 text-[13.5px] max-lg:min-h-11 outline-none focus:border-accent"
           />
           {query && (
-            <button type="button" aria-label={t.clearSearch} onClick={() => setQuery('')} className="absolute end-1 grid size-8 place-items-center rounded-lg text-ink-3 hover:text-ink">
+            <button type="button" aria-label={t.clearSearch} onClick={() => setQuery('')} className="absolute end-1 grid size-8 max-lg:size-10 place-items-center rounded-lg text-ink-3 hover:text-ink">
               <X size={14} />
             </button>
           )}
         </label>
 
-        <div role="radiogroup" aria-label={t.timeRange} className="flex shrink-0 rounded-xl border border-line-strong p-0.5 text-[13px]">
-          {RANGES.map((d) => (
-            <button key={String(d)} type="button" role="radio" aria-checked={range === d} onClick={() => setRange(d)} className={`press min-h-9 rounded-lg px-2.5 font-medium ${range === d ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
-              {t.ranges[d === null ? 'all' : String(d)]}
-            </button>
-          ))}
-        </div>
+        {!compact && rangeControl}
+        {!compact && typeControl}
 
-        <div role="group" aria-label={t.typeFilter} className="flex shrink-0 gap-1.5 lg:flex-wrap">
-          {CATEGORIES.map((c) => {
-            const on = cats.has(c)
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={on}
-                title={t.cat[c].hint}
-                onClick={() => toggleCat(c)}
-                className={`press inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-line-strong bg-surface text-ink' : 'border-dashed border-line text-ink-3 line-through'}`}
-              >
-                <Dot category={c} size={9} />
-                {t.cat[c].label}
-                <span className="tabular text-ink-3">{counts[c]}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="ms-auto flex shrink-0 items-center gap-2">
-          <div className="relative">
-            <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
+        <div className="ms-auto flex shrink-0 items-center gap-2 max-md:contents">
+          <div className="relative max-md:order-2 max-md:flex-1">
+            <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
               <SlidersHorizontal size={15} /> {t.filters}
-              {activeFilterCount(filters) > 0 && <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{activeFilterCount(filters)}</span>}
+              {filterCount > 0 && <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{filterCount}</span>}
             </button>
-            {menu === 'filters' && <FiltersMenu filters={filters} onChange={setFilters} tabs={gmailTabs} onClose={() => setMenu(null)} />}
+            {menu === 'filters' && (
+              <FiltersMenu
+                filters={filters}
+                onChange={setFilters}
+                tabs={gmailTabs}
+                onClose={() => setMenu(null)}
+                active={filterCount}
+                onReset={() => {
+                  setFilters(NO_FILTERS)
+                  if (!compact) return
+                  setRange(null)
+                  setCats(new Set(CATEGORIES))
+                }}
+                extra={
+                  compact && (
+                    <>
+                      {section(t.timeRange, rangeControl)}
+                      {section(t.typeFilter, typeControl)}
+                      {section(t.groupBy, groupControl)}
+                    </>
+                  )
+                }
+              />
+            )}
           </div>
           {view === 'map' && (
             <>
-              <div className="relative">
-                <button type="button" onClick={() => setMenu(menu === 'display' ? null : 'display')} aria-expanded={menu === 'display'} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
+              <div className="relative max-md:order-2 max-md:flex-1">
+                <button type="button" onClick={() => setMenu(menu === 'display' ? null : 'display')} aria-expanded={menu === 'display'} className="press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
                   <Palette size={15} /> {t.display}
                 </button>
                 {menu === 'display' && (
@@ -911,15 +1287,16 @@ export default function App() {
                     pinned={pinnedCount}
                     onUnpinAll={() => setUnpinToken((n) => n + 1)}
                     onClose={() => setMenu(null)}
+                    extra={compact && <div className="mb-4">{topControl}</div>}
                   />
                 )}
               </div>
-              <div className="relative">
+              <div className="relative max-md:order-2 max-md:flex-1">
                 <button
                   type="button"
                   onClick={() => setMenu(menu === 'select' ? null : 'select')}
                   aria-expanded={menu === 'select'}
-                  className={`press inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${tool === 'select' || multi.size ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-3'}`}
+                  className={`press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${tool === 'select' || multi.size ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-3'}`}
                 >
                   <BoxSelect size={15} /> {t.select}
                   {multi.size ? <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{multi.size}</span> : null}
@@ -943,43 +1320,28 @@ export default function App() {
               </div>
             </>
           )}
-          <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
-            {(['domain', 'sender'] as const).map((g) => (
-              <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-9 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
-                {g === 'domain' ? t.byCompany : t.byAddress}
-              </button>
-            ))}
-          </div>
-          {view === 'map' && (
-            <label className="flex items-center gap-1.5 text-[13px] text-ink-2">
-              {t.show}
-              <select value={topN} onChange={(e) => setTopN(Number(e.target.value))} className="min-h-9 rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
-                <option value={50}>{t.top(50)}</option>
-                <option value={120}>{t.top(120)}</option>
-                <option value={250}>{t.top(250)}</option>
-                <option value={100000}>{t.all}</option>
-              </select>
-            </label>
-          )}
-          <div role="radiogroup" aria-label={t.view} className="flex rounded-xl border border-line-strong p-0.5">
-            <button type="button" role="radio" aria-checked={view === 'map'} aria-label={t.mapView} title={t.mapView} onClick={() => setView('map')} className={`press grid size-9 place-items-center rounded-lg ${view === 'map' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
+          {!compact && groupControl}
+          {!compact && view === 'map' && topControl}
+          <div role="radiogroup" aria-label={t.view} className="flex shrink-0 rounded-xl max-md:order-1 border border-line-strong p-0.5">
+            <button type="button" role="radio" aria-checked={view === 'map'} aria-label={t.mapView} title={t.mapView} onClick={() => setView('map')} className={`press grid size-9 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'map' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <MapIcon size={16} />
             </button>
-            <button type="button" role="radio" aria-checked={view === 'table'} aria-label={t.tableView} title={t.tableView} onClick={() => setView('table')} className={`press grid size-9 place-items-center rounded-lg ${view === 'table' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
+            <button type="button" role="radio" aria-checked={view === 'table'} aria-label={t.tableView} title={t.tableView} onClick={() => setView('table')} className={`press grid size-9 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'table' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <Table2 size={16} />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <main className="relative h-[min(100vw,640px)] min-h-[380px] border-line lg:h-auto lg:border-e">
+      <div className="relative flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
+        <main className="relative min-h-0 flex-1 border-line max-lg:mb-14 lg:border-e">
           {view === 'map' ? (
             <>
               <BubbleMap
+                key={account?.id}
                 senders={shown}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={select}
                 matches={matches}
                 popping={popping}
                 svgRef={svgRef}
@@ -992,9 +1354,9 @@ export default function App() {
                 unpinToken={unpinToken}
                 onPinned={setPinnedCount}
               />
-              <div className="glass pointer-events-none absolute bottom-3 start-3 max-w-[calc(100%-80px)] rounded-xl border border-line px-3 py-2 text-[11.5px] text-ink-2">
+              <div className={compact ? 'pointer-events-none absolute bottom-0 start-0 flex min-h-14 max-w-[calc(100%-156px)] flex-col justify-center ps-4 text-[11.5px] leading-tight text-ink-2' : 'glass pointer-events-none absolute bottom-3 start-3 max-w-[calc(100%-80px)] rounded-xl border border-line px-3 py-2 text-[11.5px] text-ink-2'}>
                 <Legend colorBy={colorBy} />
-                <p className="mt-1 hidden text-ink-3 sm:block">{t.mapFooter(layout === 'orbit')}</p>
+                <p className="mt-1 hidden text-ink-3 lg:block">{t.mapFooter(layout === 'orbit')}</p>
               </div>
               {multi.size > 0 && (
                 <GroupBar
@@ -1016,17 +1378,38 @@ export default function App() {
             </>
           ) : (
             <div className="absolute inset-0 bg-surface">
-              <SenderTable senders={tableRows} selected={selected} onSelect={setSelected} cleanup={cleanup} />
+              <SenderTable senders={tableRows} selected={selected} onSelect={select} cleanup={cleanup} />
             </div>
           )}
-          {view === 'map' && filtered.length > shown.length && (
+          {matches?.size === 0 && (
+            <p role="status" className="pointer-events-none absolute inset-x-0 top-1/4 z-10 mx-auto w-fit max-w-[calc(100%-32px)] rounded-2xl border border-line bg-surface-solid px-4 py-2.5 text-center text-[14px] font-medium [overflow-wrap:anywhere] shadow-card">
+              {t.noMatch(query.trim())}
+            </p>
+          )}
+          {!compact && view === 'map' && !q && filtered.length > topN && (
             <p className="pointer-events-none absolute end-3 top-3 rounded-lg bg-surface/85 px-2.5 py-1.5 text-[12px] text-ink-3 backdrop-blur">
-              {t.showing(num(shown.length), num(filtered.length))}
+              {t.showing(num(topN), num(filtered.length))}
             </p>
           )}
         </main>
 
-        <aside className="glass min-h-0 overflow-y-auto p-5">
+        <aside
+          className={
+            compact
+              ? `absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface-solid shadow-pop transition-[height] duration-200 ${panelOpen ? 'h-[min(78%,640px)]' : 'h-14'}`
+              : 'glass min-h-0 overflow-y-auto p-5'
+          }
+        >
+          {compact && (
+            <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)} className="press relative flex min-h-14 shrink-0 items-center gap-2 px-5 pt-1 text-start text-[14px] font-semibold active:scale-100">
+              <span aria-hidden className="absolute inset-x-0 top-1.5 mx-auto h-1 w-9 rounded-full bg-line-strong" />
+              <span className="min-w-0 flex-1 truncate">
+                <bdi>{selectedSender ? selectedSender.label : t.sheetTitle}</bdi>
+              </span>
+              <ChevronDown size={18} className={`shrink-0 text-ink-3 transition-transform ${panelOpen ? '' : 'rotate-180'}`} />
+            </button>
+          )}
+          <div ref={panelRef} className={compact ? `min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(24px+env(safe-area-inset-bottom))] sm:px-6 ${panelOpen ? '' : 'hidden'}` : ''}>
           {selectedSender ? (
             <SenderDetail
               key={selectedSender.key}
@@ -1041,12 +1424,22 @@ export default function App() {
             />
           ) : (
             <>
+              {compact && (
+                <dl className="tabular mb-4 grid grid-cols-3 gap-x-3 gap-y-2.5 text-[13px] sm:grid-cols-5">
+                  {statItems.map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[12px] leading-tight text-ink-3">{k}</dt>
+                      <dd className="text-[16px] font-semibold">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               <Insights data={stats} cleaned={cleaned.size} onSelect={(x) => setSelected(x.key)} />
               <div role="tablist" aria-label={t.panel} className="mb-4 flex rounded-xl bg-surface-2 p-1 text-[13px]">
-                <button type="button" role="tab" aria-selected={tab === 'candidates'} onClick={() => setTab('candidates')} className={`press min-h-9 flex-1 rounded-lg font-medium ${tab === 'candidates' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
+                <button type="button" role="tab" aria-selected={tab === 'candidates'} onClick={() => setTab('candidates')} className={`press min-h-9 max-lg:min-h-11 flex-1 rounded-lg font-medium ${tab === 'candidates' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
                   {t.tabPicks}
                 </button>
-                <button type="button" role="tab" aria-selected={tab === 'cleanup'} onClick={() => setTab('cleanup')} className={`press min-h-9 flex-1 rounded-lg font-medium ${tab === 'cleanup' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
+                <button type="button" role="tab" aria-selected={tab === 'cleanup'} onClick={() => setTab('cleanup')} className={`press min-h-9 max-lg:min-h-11 flex-1 rounded-lg font-medium ${tab === 'cleanup' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
                   {t.tabCleanup} {cleanup.size > 0 && <span className="tabular ms-1 rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{cleanup.size}</span>}
                 </button>
               </div>
@@ -1056,7 +1449,7 @@ export default function App() {
                   icon={<Target size={16} className="text-accent" />}
                   senders={candidates}
                   empty={t.picksEmpty}
-                  onSelect={setSelected}
+                  onSelect={select}
                   cleanup={cleanup}
                   onToggleCleanup={toggleCleanup}
                 />
@@ -1066,22 +1459,23 @@ export default function App() {
                   icon={<CleanupIcon size={16} className="text-accent" />}
                   senders={cleanupList}
                   empty={t.cleanupEmpty(<strong>+</strong>)}
-                  onSelect={setSelected}
+                  onSelect={select}
                   cleanup={cleanup}
                   onToggleCleanup={toggleCleanup}
                 />
               )}
             </>
           )}
+          </div>
         </aside>
       </div>
       {toast && (
         <div role="status" className="enter fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-2xl bg-ink px-4 py-2.5 text-[13.5px] text-surface shadow-pop">
           <span className="truncate">{t.popped(toast.label)}</span>
-          <button type="button" onClick={() => undoPop(toast.key)} className="press inline-flex min-h-9 items-center gap-1 rounded-lg px-2 font-semibold text-[var(--c-people)] hover:bg-white/10">
+          <button type="button" onClick={() => undoPop(toast.key)} className="press inline-flex min-h-9 max-lg:min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-[var(--c-people)] hover:bg-white/10">
             <Undo2 size={14} /> {t.undo}
           </button>
-          <button type="button" aria-label={t.dismiss} onClick={() => setToast(null)} className="press grid size-8 place-items-center rounded-lg opacity-70 hover:opacity-100">
+          <button type="button" aria-label={t.dismiss} onClick={() => setToast(null)} className="press grid size-8 max-lg:size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
             <X size={14} />
           </button>
         </div>
@@ -1089,7 +1483,7 @@ export default function App() {
       {notice && !toast && (
         <div role="status" className="enter fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-2xl bg-ink px-4 py-2.5 text-[13.5px] text-surface shadow-pop">
           <span>{notice}</span>
-          <button type="button" aria-label={t.dismiss} onClick={() => setNotice(null)} className="press grid size-8 place-items-center rounded-lg opacity-70 hover:opacity-100">
+          <button type="button" aria-label={t.dismiss} onClick={() => setNotice(null)} className="press grid size-8 max-lg:size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
             <X size={14} />
           </button>
         </div>
@@ -1106,7 +1500,9 @@ export default function App() {
         onConfirm={runGroup}
         onClose={() => setGroupAction(null)}
       />
+      {connectDialog}
     </div>
+    </LogosContext.Provider>
     </I18nContext.Provider>
   )
 }

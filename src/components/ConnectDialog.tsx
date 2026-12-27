@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ExternalLink, Eye, EyeOff, KeyRound, Lock, ShieldCheck, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, Eye, EyeOff, FlaskConical, KeyRound, Lock, ShieldCheck, X } from 'lucide-react'
 import type { Provider } from '../lib/providers'
 import { Button } from './ui'
 import { useI18n } from '../i18n'
+import { GoogleButton } from './GoogleButton'
+import { ProviderLogo } from './ProviderLogo'
 import { GMAIL_SCOPE } from '../lib/gmail'
 import { MS_SCOPES } from '../lib/outlook'
 
@@ -22,13 +24,15 @@ interface Props {
   onImap: (form: ImapForm) => void
   onGoogle?: (limit: number) => void
   onMicrosoft?: (limit: number) => void | Promise<void>
+  /** Set while the Microsoft popup is open: do the sign-in in this window instead. */
+  onMicrosoftHere?: () => void
   busy: boolean
   error: string | null
 }
 
 const LIMITS = [500, 2000, 5000]
 
-export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogle, onMicrosoft, busy, error }: Props) {
+export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogle, onMicrosoft, onMicrosoftHere, busy, error }: Props) {
   const { t, lang } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   const [email, setEmail] = useState('')
@@ -55,6 +59,8 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
 
   if (!provider) return <dialog ref={ref} onClose={onClose} />
 
+  // waiting for a popup can be called off; reading mail can't
+  const locked = busy && !onMicrosoftHere
   const oauth = provider.id === 'gmail' ? onGoogle : provider.id === 'outlook' ? onMicrosoft : undefined
   const name = t.providerName[provider.id] ?? provider.name
   const steps = t.providerSteps[provider.id]
@@ -64,16 +70,14 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && !busy && onClose()}
+      onClick={(e) => e.target === ref.current && !locked && onClose()}
       aria-labelledby="connect-title"
-      className="m-auto w-[min(520px,calc(100vw-24px))] rounded-[28px] border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(520px,calc(100vw-24px))] rounded-[28px] border border-line bg-surface-solid p-0 text-ink shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-sm"
     >
-      <div className="max-h-[88dvh] overflow-y-auto p-6">
+      <div className="max-h-[88dvh] overflow-y-auto p-5 sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-2xl text-[17px] font-bold text-white" style={{ background: provider.color }}>
-              {provider.name.charAt(0)}
-            </span>
+            <ProviderLogo id={provider.id} size={46} />
             <div>
               <h2 id="connect-title" className="text-[18px] font-semibold leading-tight">
                 {t.connect(name)}
@@ -81,14 +85,14 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
               <p className="text-[13px] text-ink-3">{t.providerHint[provider.id]}</p>
             </div>
           </div>
-          <button type="button" aria-label={t.close} onClick={onClose} disabled={busy} className="press grid size-10 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
+          <button type="button" aria-label={t.close} onClick={onClose} disabled={locked} className="press grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
             <X size={18} />
           </button>
         </div>
 
         {showForm && <label className="mb-4 flex items-center justify-between gap-3 text-[13px] text-ink-2">
           {t.limit}
-          <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="min-h-10 rounded-xl border border-line-strong bg-surface px-2 text-[13px] text-ink">
+          <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="min-h-11 rounded-xl border border-line-strong bg-surface px-2 text-[13px] text-ink">
             {LIMITS.map((l) => (
               <option key={l} value={l}>
                 {l.toLocaleString(lang === 'ar' ? 'ar-MA-u-nu-latn' : lang)}
@@ -99,18 +103,38 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
 
         {oauth && !appPassword && (
           <div className="space-y-3">
-            <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
-              <ShieldCheck size={16} /> {t.signInWith(provider.id === 'gmail' ? 'Google' : 'Microsoft')}
-            </Button>
+            {provider.id === 'gmail' && (
+              <p className="flex items-start gap-2.5 rounded-2xl bg-accent-soft p-3 text-[13px]">
+                <FlaskConical size={16} className="mt-0.5 shrink-0 text-accent" /> {t.googleTesting}
+              </p>
+            )}
+            {provider.id === 'gmail' ? (
+              <GoogleButton label={t.signInWith('Google')} disabled={busy} onClick={() => oauth(limit)} />
+            ) : (
+              <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
+                <ShieldCheck size={16} /> {t.signInWith('Microsoft')}
+              </Button>
+            )}
+            {onMicrosoftHere && (
+              <div role="status" className="rounded-2xl bg-accent-soft p-3 text-[13px]">
+                <p>{t.msPopup.hint}</p>
+                <button type="button" onClick={onMicrosoftHere} className="min-h-9 font-semibold text-accent underline underline-offset-2 max-lg:min-h-11">
+                  {t.msPopup.here}
+                </button>
+              </div>
+            )}
             <p className="flex items-start gap-2 text-[12.5px] text-ink-3">
               <Lock size={14} className="mt-0.5 shrink-0" />
               {t.oauthNote(provider.id === 'gmail' ? GMAIL_SCOPE.split('/').pop()! : MS_SCOPES.join(', '))}
               {provider.id === 'gmail' && staySignedIn && <> {t.staySignedInNote}</>}
             </p>
             {provider.id === 'gmail' && (
-              <button type="button" onClick={() => setAppPassword(true)} className="text-[13px] font-medium text-accent hover:underline">
-                {t.useAppPassword}
-              </button>
+              <div className="text-[12.5px] text-ink-3">
+                <p>{t.googleBlocked}</p>
+                <button type="button" onClick={() => setAppPassword(true)} className="min-h-8 text-[13px] font-medium text-accent hover:underline max-lg:min-h-11">
+                  {t.useAppPassword}
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -177,13 +201,13 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
                   onChange={(e) => setPassword(e.target.value)}
                   className="min-h-11 w-full rounded-xl border border-line-strong bg-surface-2 ps-3 pe-11 text-[14px] outline-none focus:border-accent"
                 />
-                <button type="button" aria-label={show ? t.hidePassword : t.showPassword} onClick={() => setShow((v) => !v)} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-ink-3 hover:text-ink">
+                <button type="button" aria-label={show ? t.hidePassword : t.showPassword} onClick={() => setShow((v) => !v)} className="absolute end-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-ink-3 hover:text-ink">
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </span>
             </label>
             <details className="group" open={provider.id === 'other'}>
-              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink">
+              <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink">
                 <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.serverFolder}
               </summary>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">

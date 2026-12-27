@@ -12,3 +12,6 @@ coverage/
 # local-only Python prototype (superseded by the web app)
 .prototype-python/
 *.tsbuildinfo
+
+# local tool state
+.serena/

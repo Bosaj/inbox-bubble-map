@@ -1,13 +1,20 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { saveAccount } from './lib/store'
+import { STRINGS } from './i18n'
 import { demoMessages } from './lib/demo'
+import privacyPage from '../public/privacy.html?raw'
 
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.dir = 'ltr'
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  history.replaceState(null, '', '/')
 })
 
 async function openDemo() {
@@ -73,6 +80,32 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('img', { name: /Bubble map of 28 senders/ })).toBeInTheDocument(), { timeout: 4000 })
   })
 
+  it('finds senders on the map that are too small to be drawn, and says when nobody matches', async () => {
+    const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } })
+    history.replaceState(null, '', '/?auth=google')
+    const from = (i: number) => (i < 260 ? `S${i % 130} <a@big${i % 130}.example>` : 'Tiny Shop <hi@tiny.example>')
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (u.startsWith('/api/google/session')) return json({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'crowded@gmail.com', name: 'Me' })
+      if (u.includes('/profile')) return json({ emailAddress: 'crowded@gmail.com', messagesTotal: 261, historyId: '1' })
+      if (u.includes('/messages?')) return json({ messages: Array.from({ length: 261 }, (_, i) => ({ id: `m${i}` })) })
+      if (u.includes('/messages/')) {
+        const id = u.split('/messages/')[1]!.split('?')[0]!
+        return json({ id, internalDate: '1700000000000', payload: { headers: [{ name: 'From', value: from(Number(id.slice(1))) }] } })
+      }
+      return json({})
+    })
+    render(<App />)
+    await screen.findAllByText(/Showing the 120 biggest of 131 senders/, undefined, { timeout: 15_000 })
+    const drawn = () => document.querySelectorAll('[data-bubble]').length
+    expect(drawn()).toBe(120)
+    const box = screen.getByLabelText('Search senders')
+    await userEvent.type(box, 'tiny')
+    await waitFor(() => expect(drawn()).toBe(121))
+    await userEvent.clear(box)
+    await userEvent.type(box, 'nobody here')
+    expect(screen.getByText('No sender matches “nobody here”.')).toBeInTheDocument()
+  }, 20_000)
+
   it('switches to Arabic (right to left) and French', async () => {
     render(<App />)
     await userEvent.click(screen.getByRole('radio', { name: 'العربية' }))
@@ -87,6 +120,46 @@ describe('App', () => {
     expect(localStorage.getItem('ibm:lang')).toBe('fr')
   })
 
+  it('goes from Google straight to the map, never showing the start page', async () => {
+    history.replaceState(null, '', '/?auth=google')
+    const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } })
+    let release = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (u.startsWith('/api/google/session')) return json({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'me@gmail.com', name: 'Me' })
+      if (u.includes('/profile')) return json({ emailAddress: 'me@gmail.com', messagesTotal: 3, historyId: '1' })
+      if (u.includes('/messages?')) return json({ messages: ['a', 'b', 'c'].map((id) => ({ id })) })
+      if (u.includes('/messages/')) {
+        await gate
+        return json({ id: u.split('/messages/')[1]!.split('?')[0], internalDate: '1700000000000', payload: { headers: [{ name: 'From', value: 'Shop <news@shop.example>' }] } })
+      }
+      return json({})
+    })
+    render(<App />)
+    const startPage = () => screen.queryByText('Connect your inbox')
+    expect(screen.getByRole('heading', { name: 'Opening your map…' })).toBeInTheDocument()
+    expect(startPage()).toBeNull()
+    expect(await screen.findByText('Reading headers from Gmail…')).toBeInTheDocument()
+    expect(startPage()).toBeNull()
+    release()
+    expect(await screen.findByRole('img', { name: /Bubble map of 1 sender/ })).toBeInTheDocument()
+    expect(location.search).toBe('')
+  })
+
+  it('credits the trademark owners on the start page and the privacy page, in every language', () => {
+    render(<App />)
+    expect(within(screen.getByRole('contentinfo')).getByText(STRINGS.en.trademarks)).toBeInTheDocument()
+    const page = new DOMParser().parseFromString(privacyPage, 'text/html')
+    for (const lang of ['en', 'fr', 'ar'] as const) expect(page.getElementById(lang)?.textContent).toContain(STRINGS[lang].trademarks)
+  })
+
+  it('returns to the start page with the reason when Google refuses', async () => {
+    history.replaceState(null, '', '/?auth=denied')
+    render(<App />)
+    expect(screen.getByText('Connect your inbox')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+
   it('offers to resume a cached account and can remove it from the device', async () => {
     await saveAccount({ id: 'gmail:me@gmail.com', kind: 'gmail', email: 'me@gmail.com', historyId: '1', limit: 2000, messages: demoMessages().slice(0, 50), syncedAt: Date.now() })
     render(<App />)
@@ -94,5 +167,29 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /Continue as me@gmail.com/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Remove from this device/ }))
     await waitFor(() => expect(screen.queryByText('Welcome back')).toBeNull())
+  })
+
+  it('puts range, type and grouping in the Filters sheet on a phone, and opens senders in a bottom sheet', async () => {
+    const desktop = window.matchMedia
+    window.matchMedia = ((q: string) => ({ ...desktop(q), matches: q.includes('max-width'), addEventListener() {}, removeEventListener() {} })) as typeof window.matchMedia
+    try {
+      await openDemo()
+      expect(screen.queryByRole('radiogroup', { name: 'Time range' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+      const sheet = screen.getByRole('dialog')
+      await userEvent.click(within(sheet).getByRole('radio', { name: 'By address' }))
+      await userEvent.click(within(sheet).getByRole('button', { name: /People/ }))
+      expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent('1')
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Reset' }))
+      expect(screen.getByRole('button', { name: /^Filters/ })).not.toHaveTextContent('1')
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      expect(screen.getByRole('button', { name: 'Insights and cleanup picks' })).toHaveAttribute('aria-expanded', 'false')
+      await userEvent.click(screen.getAllByRole('button', { name: /Souk Deals/ })[0]!)
+      expect(screen.getByRole('button', { name: 'Souk Deals', expanded: true })).toBeInTheDocument()
+    } finally {
+      window.matchMedia = desktop
+    }
   })
 })

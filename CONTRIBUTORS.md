@@ -1,6 +1,6 @@
 # Contributors & Acknowledgements
 
-The **Inbox Bubble Map** repository is an open-source initiative developed and maintained by **Oussama EL HADJI** (`@Bosaj`).
+The **Inbox Bubble Map** repository is a proprietary project (see [LICENSE](LICENSE)) developed and maintained by **Oussama EL HADJI** (`@Bosaj`).
 
 ## Project Creator & Lead Architect
 

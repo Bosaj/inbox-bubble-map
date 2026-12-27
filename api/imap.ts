@@ -22,6 +22,7 @@ import { ImapFlow, type ListResponse } from 'imapflow'
 import PostalMime from 'postal-mime'
 import { isIP } from 'node:net'
 import { HOSTNAME, isPrivateAddress, resolvePublic, type Resolver } from './_lib/net.js'
+import { recent, type Hits } from './_lib/rate.js'
 
 export { isPrivateAddress, resolvePublic }
 
@@ -95,18 +96,11 @@ export function validate(body: unknown): RelayRequest | string {
   return req
 }
 
-/* ---------- rate limiting (per warm instance; Vercel Firewall adds a global rule) ---------- */
+/* ---------- rate limiting (per warm instance, see _lib/rate.ts) ---------- */
 
-const hits = new Map<string, number[]>()
-const actionHits = new Map<string, number[]>()
-const failures = new Map<string, number[]>()
-const WINDOW = 10 * 60_000
-
-function recent(map: Map<string, number[]>, key: string, now: number): number[] {
-  const list = (map.get(key) ?? []).filter((t) => now - t < WINDOW)
-  map.set(key, list)
-  return list
-}
+const hits: Hits = new Map()
+const actionHits: Hits = new Map()
+const failures: Hits = new Map()
 
 /** Full mailbox reads: 8 per 10 minutes. */
 export function allow(ip: string, now = Date.now()): boolean {
@@ -158,6 +152,23 @@ function search(emails: string[]) {
   return emails.length === 1 ? { from: emails[0] } : { or: emails.map((from) => ({ from })) }
 }
 
+/**
+ * Uids of messages sent by exactly these addresses, newest first. IMAP matches
+ * FROM as a substring (RFC 3501), so a search for an@x.com also returns
+ * dan@x.com; without this check a bulk action would move other people's mail.
+ */
+async function fromSenders(client: ImapFlow, emails: string[]): Promise<number[]> {
+  const found = (await client.search(search(emails), { uid: true })) || []
+  const wanted = new Set(emails)
+  const uids: number[] = []
+  for (let i = 0; i < found.length; i += 500) {
+    for await (const msg of client.fetch(found.slice(i, i + 500).join(','), { uid: true, envelope: true }, { uid: true })) {
+      if (wanted.has((msg.envelope?.from?.[0]?.address ?? '').toLowerCase())) uids.push(msg.uid)
+    }
+  }
+  return uids.sort((a, b) => b - a)
+}
+
 const addr = (a?: { name?: string; address?: string }) => (a?.address ? (a.name ? `${a.name} <${a.address}>` : a.address) : '')
 
 export const imapFetch: Fetcher = async (req, address) => {
@@ -204,8 +215,7 @@ export async function runImap(client: ImapFlow, req: RelayRequest): Promise<Reco
 
     if (action === 'list' || action === 'ids') {
       await client.mailboxOpen(mailbox, { readOnly: true })
-      const found = (await client.search(search(req.emails!), { uid: true })) || []
-      const uids = [...found].sort((a, b) => b - a)
+      const uids = await fromSenders(client, req.emails!)
       if (action === 'ids') return { ids: uids.slice(0, req.limit).map(String) }
       const page = uids.slice(0, req.limit ?? 20)
       const items: { id: string; subject: string; from: string; date: number; unread: boolean }[] = []
@@ -243,17 +253,17 @@ export async function runImap(client: ImapFlow, req: RelayRequest): Promise<Reco
     await client.mailboxOpen(mailbox)
     const range = req.uids!.join(',')
     const op = req.op!
+    // ImapFlow resolves to false, without throwing, when the server refuses a command
+    const done = (ok: unknown) => (ok ? req.uids!.length : 0)
     if (op === 'read' || op === 'unread') {
-      if (op === 'read') await client.messageFlagsAdd(range, ['\\Seen'], { uid: true })
-      else await client.messageFlagsRemove(range, ['\\Seen'], { uid: true })
-      return { done: req.uids!.length }
+      const ok = op === 'read' ? await client.messageFlagsAdd(range, ['\\Seen'], { uid: true }) : await client.messageFlagsRemove(range, ['\\Seen'], { uid: true })
+      return { done: done(ok) }
     }
     const folders = await client.list()
     const current = folders.find((f) => f.path === mailbox)
     if (op === 'archive' && current?.specialUse === '\\All') {
       // Gmail's All Mail: archiving means dropping the Inbox label
-      await client.messageFlagsRemove(range, ['\\Inbox'], { uid: true, useLabels: true })
-      return { done: req.uids!.length }
+      return { done: done(await client.messageFlagsRemove(range, ['\\Inbox'], { uid: true, useLabels: true })) }
     }
     let target = pickFolder(folders, op)
     if (!target) {
@@ -263,8 +273,7 @@ export async function runImap(client: ImapFlow, req: RelayRequest): Promise<Reco
       target = create
     }
     if (target === mailbox) return { done: 0 }
-    await client.messageMove(range, target, { uid: true })
-    return { done: req.uids!.length, folder: target }
+    return { done: done(await client.messageMove(range, target, { uid: true })), folder: target }
   } finally {
     await client.logout().catch(() => client.close())
   }
@@ -272,11 +281,14 @@ export async function runImap(client: ImapFlow, req: RelayRequest): Promise<Reco
 
 /* ---------- HTTP ---------- */
 
-const json = (status: number, data: unknown) =>
-  new Response(JSON.stringify(data), {
+const json = (status: number, data: unknown) => {
+  const text = JSON.stringify(data)
+  // Vercel caps buffered responses at 4.5 MB; thousands of headers can pass that, so stream large ones
+  return new Response(text.length > 1_000_000 ? new Blob([text]).stream() : text, {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
   })
+}
 
 export async function handle(request: Request, deps: { fetcher?: Fetcher; resolver?: Resolver } = {}): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method' })

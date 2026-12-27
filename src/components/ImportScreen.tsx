@@ -1,9 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, FileUp, Lock, LogIn, Sparkles, Trash2 } from 'lucide-react'
 import { PROVIDERS, type Provider } from '../lib/providers'
 import { Button, num } from './ui'
 import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
+import { ProviderLogo } from './ProviderLogo'
+import { AccountList } from './AccountMenu'
+import type { AccountRef } from '../lib/store'
 
 export interface Progress {
   label: string
@@ -21,6 +24,9 @@ export interface Resume {
 
 interface Props {
   resume?: Resume | null
+  /** Accounts kept on this device, to go back to. */
+  accounts: AccountRef[]
+  onAccount: (a: AccountRef) => void
   onFiles: (files: File[]) => void
   onDemo: () => void
   onProvider: (p: Provider) => void
@@ -42,8 +48,38 @@ function Logo() {
   )
 }
 
-export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, error }: Props) {
+/** Shown between a sign-in (or a return visit) and the map, so the start page never flashes in between. */
+export function OpeningScreen({ label, progress, onCancel }: { label: string; progress: Progress | null; onCancel?: () => void }) {
   const { t } = useI18n()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 10_000)
+    return () => clearTimeout(id)
+  }, [])
+  const share = progress?.messages ? Math.min(100, (progress.done / Math.max(1, progress.total)) * 100) : null
+  return (
+    <main className="aurora grid min-h-dvh place-content-center justify-items-center gap-5 px-6 text-center">
+      <span className="size-20 animate-pulse">
+        <Logo />
+      </span>
+      <div role="status" aria-live="polite">
+        <h1 className="font-display text-[30px] leading-tight rtl:text-[26px]">{label}</h1>
+        <p className="mt-1.5 text-[14px] text-ink-2">{progress?.label ?? t.opening.wait}</p>
+      </div>
+      <div className="h-1.5 w-56 overflow-hidden rounded-full bg-surface-2">
+        <div className={`h-full rounded-full bg-accent ${share === null ? 'w-1/3 animate-pulse' : 'transition-[width] duration-200'}`} style={share === null ? undefined : { width: `${Math.max(4, share)}%` }} />
+      </div>
+      {slow && onCancel && (
+        <Button variant="ghost" onClick={onCancel} className="enter border border-line">
+          {t.opening.back}
+        </Button>
+      )}
+    </main>
+  )
+}
+
+export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onProvider, progress, error }: Props) {
+  const { t, lang } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
 
@@ -66,8 +102,8 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
         <InstallButton />
         <LangSwitch />
       </div>
-      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center gap-10 px-5 py-12 lg:flex-row lg:items-center lg:gap-16">
-        <section className="enter flex-1">
+      <main className="mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:py-12">
+        <section className="enter lg:self-end">
           <div className="mb-6 flex items-center gap-3">
             <span className="size-12">
               <Logo />
@@ -78,13 +114,13 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
               {t.brand.after}
             </span>
           </div>
-          <h1 className="font-display text-[52px] leading-[0.98] rtl:text-[44px] rtl:leading-[1.25] sm:text-[72px] sm:rtl:text-[60px]">
+          <h1 className="font-display text-[44px] leading-[0.98] rtl:text-[36px] rtl:leading-[1.25] sm:text-[72px] sm:rtl:text-[60px]">
             {t.hero.before}
             <em className="text-accent">{t.hero.em}</em>
             {t.hero.after}
           </h1>
-          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-ink-2">{t.intro}</p>
-          <ul className="mt-6 space-y-2 text-[14px] text-ink-2">
+          <p className="mt-4 max-w-md text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{t.intro}</p>
+          <ul className="mt-6 hidden space-y-2 text-[14px] text-ink-2 lg:block">
             <li className="flex items-center gap-2.5">
               <span className="size-2.5 rounded-full bg-bulk" /> {t.bullets[0]}
             </li>
@@ -95,15 +131,22 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
               <span className="size-2.5 rounded-full bg-people" /> {t.bullets[2]}
             </li>
           </ul>
-          <p className="mt-8 flex max-w-md items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 text-[13.5px] text-ink-2 shadow-card">
+        </section>
+
+        {/* after the sign-in card on small screens, so the buttons come first */}
+        <section className="enter max-lg:order-1 lg:col-start-1 lg:self-start">
+          <p className="flex max-w-md items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 text-[13.5px] text-ink-2 shadow-card">
             <Lock size={16} className="mt-0.5 shrink-0 text-accent" />
             <span>
-              <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}
+              <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}{' '}
+              <a href={`/privacy.html#${lang}`} target="_blank" rel="noopener" className="font-medium text-accent underline underline-offset-2">
+                {t.privacyLink}
+              </a>
             </span>
           </p>
         </section>
 
-        <section className="enter w-full lg:w-[440px]" style={{ animationDelay: '80ms' }}>
+        <section className="enter w-full lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" style={{ animationDelay: '80ms' }}>
           <div className="glass rounded-[28px] border border-line p-5 sm:p-6">
             {progress ? (
               <div aria-live="polite" className="py-6">
@@ -122,9 +165,15 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                     <Button variant="primary" className="mt-3 w-full" onClick={resume.onContinue}>
                       <LogIn size={16} /> <span className="truncate">{t.account.continueAs(resume.email)}</span>
                     </Button>
-                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
+                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 max-lg:min-h-11 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
                       <Trash2 size={13} /> {t.account.forget}
                     </button>
+                  </div>
+                )}
+                {accounts.length > 0 && (
+                  <div className="mb-4 rounded-[20px] border border-line p-2">
+                    <p className="px-2.5 pb-1 pt-1.5 text-[14px] font-semibold">{t.account.yours}</p>
+                    <AccountList accounts={accounts} onPick={onAccount} />
                   </div>
                 )}
                 <p className="mb-3 text-[14px] font-semibold">{t.connectInbox}</p>
@@ -134,13 +183,11 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                       key={p.id}
                       type="button"
                       onClick={() => onProvider(p)}
-                      className="press flex min-h-12 items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-3 text-start hover:border-ink-3"
+                      className="press flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-2.5 text-start hover:border-ink-3"
                     >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-xl text-[13px] font-bold text-white" style={{ background: p.color }}>
-                        {p.name.charAt(0)}
-                      </span>
+                      <ProviderLogo id={p.id} />
                       <span className="min-w-0">
-                        <span className="block truncate text-[13.5px] font-semibold">{t.providerName[p.id] ?? p.name}</span>
+                        <span className="block text-[13.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{t.providerName[p.id] ?? p.name}</span>
                       </span>
                     </button>
                   ))}
@@ -177,7 +224,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                 />
 
                 <details className="group mt-3 rounded-xl px-1 text-[13px] text-ink-2">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
+                  <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
                     <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.howMbox}
                   </summary>
                   <ol className="mt-1 list-decimal space-y-1 ps-6 pb-2">
@@ -208,6 +255,9 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
           </div>
         </section>
       </main>
+      <footer className="mx-auto flex min-h-[4.5rem] max-w-5xl items-center justify-center px-5 pb-4 text-center text-[12px] leading-relaxed text-ink-2">
+        <p>{t.trademarks}</p>
+      </footer>
     </div>
   )
 }

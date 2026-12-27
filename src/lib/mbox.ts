@@ -3,6 +3,16 @@ import { metaFromHeaders, type MessageMeta } from './headers'
 const WANTED = new Set(['from', 'date', 'subject', 'list-unsubscribe', 'list-unsubscribe-post', 'list-id', 'precedence', 'x-gmail-labels'])
 
 /**
+ * Takeout exports everything, in the account's language. Mail you sent, drafts,
+ * chats, spam and trash are left out, as in a live Gmail import.
+ */
+const NOT_RECEIVED = new Set([
+  ...['sent', 'draft', 'drafts', 'chat', 'chats', 'spam', 'trash'],
+  ...['messages envoyés', 'envoyés', 'brouillon', 'brouillons', 'corbeille'],
+  ...['البريد المرسل', 'المرسلة', 'المسودات', 'مسودات', 'غير مرغوب فيه', 'المهملات'],
+])
+
+/**
  * Incremental mbox reader. Feed it text chunks of any size; it only keeps the
  * header block of the current message and skips bodies, so multi-GB Google
  * Takeout exports stream in constant memory.
@@ -70,7 +80,7 @@ export class MboxParser {
     this.emitted = true
     if (!this.headers['from']) return
     const meta = metaFromHeaders(this.headers)
-    if (!meta.fromEmail.includes('@')) return
+    if (!meta.fromEmail.includes('@') || meta.labels.some((l) => NOT_RECEIVED.has(l))) return
     this.messages.push(meta)
     this.onMessage?.(meta)
   }

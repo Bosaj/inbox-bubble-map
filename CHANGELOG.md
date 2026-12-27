@@ -3,6 +3,59 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- **IMAP actions could reach other senders' mail.** IMAP servers match `FROM` as a substring, so cleaning up `an@example.com` also moved mail from `dan@example.com`. The relay now checks the exact address before listing or moving a message.
+- **Cleaned-up Outlook senders came back.** Microsoft Graph lists the whole mailbox, Deleted Items included. Deleted, junk, sent, draft and outbox mail no longer counts on the map, in the sender's list or in bulk actions.
+- Actions that the provider refused or only partly applied were reported as complete. IMAP refusals now count as not done, throttled requests inside an Outlook batch are retried, and a partial result shows an error and keeps the bubble.
+- Outlook lost its sign-in once Microsoft's refresh token expired: `redirect.html` could not load in the hidden frame used for silent renewal. It now has its own headers and is never served from the service-worker cache.
+- A fully loaded Outlook mailbox was read twice on every visit. Microsoft's `Retry-After` is now waited out in full.
+- Unsubscribe used the oldest link found; it now uses the newest one, and one-click only when that same link supports it. A malformed `mailto:` link no longer breaks the sender panel.
+- Google Takeout imports leave out sent mail, drafts, chats, spam and trash, and decode label lists written in other languages. IMAP maps leave out your own address.
+- Google sign-in answers with a clear error when Google can't be reached, instead of a server error.
+- The map's ring labels, "You" and the page title follow the chosen language.
+- Most bubbles had no logo: small bubbles drew nothing, and one sender with thousands of messages shrank all others below that size. Bubbles now start at a readable size, every bubble shows a logo or initials, and people who write from a company address show the company's logo.
+- A logo source that timed out was remembered as "no logo" for a week. Now it is asked again.
+- On phones and tablets the Filters, Display and Select menus were cut off and part of the toolbar was off-screen. See *Changed*.
+- A sender opened from a scrolled list started halfway down.
+- Microsoft sign-in failed with a raw `timed_out` code when its popup was blocked, lost or took longer than a minute. It now continues in the same window, a button offers that at any time, and the popup has three minutes.
+- Microsoft's sign-in library loads before the button is pressed, so browsers no longer treat its popup as unrequested.
+- Error messages never show raw codes or developer text.
+- Searching the map found only the 120 biggest senders. Smaller matches now join the map while searching, and a message says when nobody matches.
+- After Google sign-in the start page stayed on screen, without any progress, until the first messages were read (7.8 s measured on a first visit). An opening screen now shows until the map appears.
+- The first map waits for 100 messages instead of 200, reading starts before the full list is known, and the first 150 reads are no longer held back to 30 per second.
+- People who had signed in before could be asked to choose their Google account twice.
+- After a deployment the installed app showed the old version for one or more visits. The page now comes from the network, with the stored copy as fallback when offline or after 3 seconds.
+- Menus that open from the header let the text behind them show through on a desktop, and the Arabic header took an extra line on phones.
+- After signing in to Outlook on Microsoft's page, adding a Gmail account signed in for that tab only, and Google accounts without a saved map were missing from the switcher.
+- A mailbox that was left before it had loaded completely did not go on loading on the next visit.
+- The connect dialog said the token "stays in this tab"; it stays in the browser.
+
+### Security
+- Scripts no longer run inline: the CSP drops `'unsafe-inline'` for scripts and adds `frame-ancestors 'none'`.
+- The relay's private-address check covers every IPv6 form that embeds an IPv4 address, documentation ranges, and anything outside global unicast.
+- Google's refresh token is revoked in the request body, not in a URL.
+- CSV exports neutralise sender names that a spreadsheet would run as a formula.
+- Rate-limit counters no longer grow without bound.
+- Updated vulnerable dependencies (Vite, undici, parse5, ip-address and others).
+
+### Added
+- **Several accounts at once.** Add Gmail and Outlook accounts from the account menu and switch in one click. Each account keeps its own map, logging out ends only the open one, and the start page lists the accounts kept on the device. Google accounts each have their own sealed session cookie; people who are signed in stay signed in.
+- An account whose sign-in ended keeps its saved map and offers *Sign in again* in the account menu, for Outlook too.
+- Privacy policy in English, French and Arabic (`/privacy.html`), linked from the start screen.
+- Link previews (Open Graph image and tags), canonical URL, `robots.txt` and `sitemap.xml`.
+- Senders in the table can be opened with the keyboard.
+- The Gmail dialog explains what to do when Google blocks the sign-in.
+- The Gmail dialog says that Google sign-in is in testing and open to invited testers only, and points everyone else to the demo inbox or Outlook.
+- A line on the start page and the privacy page that credits the owners of the names and logos.
+- Logos of the mail services on the start screen, bundled with the app (`docs/BRAND-ASSETS.md`).
+- Sender logos in the list, the table and the sender panel. Personal addresses show initials and a small provider badge.
+
+### Changed
+- New layout below 1024 px: menus and the sender panel are bottom sheets, all controls fit without sideways scrolling, and touch targets are at least 44 px. Tapping next to a small bubble opens it. Works right-to-left.
+- "Sign in with Google" follows Google's button guidelines.
+- `/api/logo` asks Google's icon service first (larger icons) and DuckDuckGo second.
+- `package.json` and the README badge now name the proprietary license that `LICENSE` already states.
+- The repository checks test real facts (one version, one license, working links, documented environment variables) instead of only that files exist.
 
 ## [0.10.1] - 2026-10-17
 ### Fixed
@@ -95,7 +148,14 @@ First working release: roadmap milestones v0.1–v0.3.
 ### Added
 - Initial repository scaffold: README (with architecture, roadmap and an LLM-handoff section), LICENSE, .gitignore, CONTRIBUTING, issue/PR templates, and wiki pages.
 
-[Unreleased]: https://github.com/Bosaj/inbox-bubble-map/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Bosaj/inbox-bubble-map/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.10.1
+[0.10.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.10.0
+[0.9.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.9.0
+[0.8.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.8.0
+[0.7.2]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.2
+[0.7.1]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.1
+[0.7.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.6.0
 [0.4.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.3.0

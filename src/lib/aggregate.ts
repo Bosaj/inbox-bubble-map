@@ -1,4 +1,4 @@
-import { domainOf, rootDomain, type MessageMeta } from './headers'
+import { domainOf, isPersonalMail, rootDomain, type MessageMeta } from './headers'
 
 /** Three groups only: the bubble map is an all-pairs chart, and only three hues stay distinguishable for every reader. */
 export type Category = 'bulk' | 'automated' | 'people'
@@ -25,7 +25,6 @@ export interface Sender {
 }
 
 const AUTOMATED_LOCAL = /^(no-?reply|do-?not-?reply|donotreply|notifications?|notify|alerts?|mailer-daemon|postmaster|bounce|updates?|info|support|service|security|accounts?|billing|receipts?|orders?|team|hello|news|newsletter|marketing|digest)([._+-].*)?$/
-const FREEMAIL = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.fr', 'hotmail.com', 'hotmail.fr', 'outlook.com', 'outlook.fr', 'live.com', 'live.fr', 'icloud.com', 'me.com', 'proton.me', 'protonmail.com', 'aol.com', 'gmx.com', 'menara.ma'])
 
 function categorize(m: MessageMeta): Category {
   if (m.unsubHttp || m.unsubMailto || m.listId || m.bulk) return 'bulk'
@@ -105,11 +104,11 @@ export function inRange<T extends { date: number }>(messages: T[], days: number 
  * Personal freemail addresses (gmail.com …) are always grouped per person.
  */
 export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'): Sender[] {
-  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number> }>()
+  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number>; httpAt: number; mailtoAt: number }>()
   for (const m of messages) {
     const domain = domainOf(m.fromEmail)
     const root = rootDomain(domain)
-    const personal = FREEMAIL.has(root)
+    const personal = isPersonalMail(root)
     const key = groupBy === 'sender' || personal ? m.fromEmail : root
     let s = map.get(key)
     if (!s) {
@@ -128,6 +127,8 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
         months: {},
         tabs: new Map(),
         cats: { bulk: 0, automated: 0, people: 0 },
+        httpAt: -1,
+        mailtoAt: -1,
       }
       map.set(key, s)
     }
@@ -145,20 +146,27 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
     } else if (m.subject && s.subjects.length < 3 && !s.subjects.includes(m.subject)) s.subjects.push(m.subject)
     if (!s.label && m.fromName) s.label = m.fromName
     if (!s.emails.includes(m.fromEmail) && s.emails.length < 20) s.emails.push(m.fromEmail)
-    if (m.unsubHttp && !s.unsubHttp) s.unsubHttp = m.unsubHttp
-    if (m.unsubMailto && !s.unsubMailto) s.unsubMailto = m.unsubMailto
-    if (m.oneClick) s.oneClick = true
+    // links expire, so the newest message wins; one-click is only valid for the link it came with
+    if (m.unsubHttp && m.date > s.httpAt) {
+      s.httpAt = m.date
+      s.unsubHttp = m.unsubHttp
+      s.oneClick = m.oneClick
+    }
+    if (m.unsubMailto && m.date > s.mailtoAt) {
+      s.mailtoAt = m.date
+      s.unsubMailto = m.unsubMailto
+    }
     s.cats[categorize(m)]++
     const tab = gmailTab(m.labels)
     if (tab) s.tabs.set(tab, (s.tabs.get(tab) ?? 0) + 1)
   }
 
   return [...map.values()]
-    .map(({ tabs, cats, ...s }) => {
+    .map(({ tabs, cats, httpAt: _http, mailtoAt: _mailto, ...s }) => {
       // the dominant category wins; ties go to the more "cleanable" one
       const category = (Object.keys(cats) as Category[]).sort((a, b) => cats[b] - cats[a] || RANK[b] - RANK[a])[0]!
       const gmailCategory = [...tabs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-      const isOrg = s.key === s.domain && !FREEMAIL.has(s.domain)
+      const isOrg = s.key === s.domain && !isPersonalMail(s.domain)
       const label = s.label || (isOrg ? prettyBrand(s.domain) : s.emails[0]!)
       return { ...s, label, category, gmailCategory, first: s.first === Infinity ? 0 : s.first }
     })
@@ -214,8 +222,9 @@ export function gmailSearchUrl(s: Sender): string {
 
 export function toCsv(senders: Sender[]): string {
   const esc = (v: string | number) => {
-    const s = String(v)
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    // names and links are written by senders: a leading = + - @ would run as a formula in a spreadsheet
+    const s = String(v).replace(/^(?=[=+\-@\t\r])/, "'")
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const rows = [['sender', 'domain', 'category', 'messages', 'unread', 'last_seen', 'unsubscribe_url', 'unsubscribe_mailto', 'gmail_search']]
   for (const s of senders) {

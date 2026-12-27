@@ -71,7 +71,7 @@ export function demoMessages(now = Date.UTC(2026, 9, 10)): MessageMeta[] {
         subject: opts.subjects[Math.floor(r() * opts.subjects.length)]!,
         unsubHttp: opts.unsub ? `https://${host}/unsubscribe?u=demo` : undefined,
         unsubMailto: opts.unsub ? `mailto:unsubscribe@${host}` : undefined,
-        oneClick: Boolean(opts.unsub && r() < 0.7),
+        oneClick: Boolean(opts.unsub),
         listId: opts.unsub ? `<list.${host}>` : undefined,
         bulk: Boolean(opts.unsub),
         labels,

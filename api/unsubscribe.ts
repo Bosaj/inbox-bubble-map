@@ -14,14 +14,13 @@
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import { isPublicHostname, resolvePublic, type Resolver } from './_lib/net.js'
+import { recent, type Hits } from './_lib/rate.js'
 
 const MAX_BODY = 4096
-const WINDOW = 10 * 60_000
-const hits = new Map<string, number[]>()
+const hits: Hits = new Map()
 
 export function allowUnsub(ip: string, now = Date.now()): boolean {
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW)
-  hits.set(ip, list)
+  const list = recent(hits, ip, now)
   if (list.length >= 30) return false
   list.push(now)
   return true

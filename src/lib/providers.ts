@@ -8,7 +8,6 @@ export interface Provider {
   id: ProviderId
   name: string
   hint: string
-  color: string // brand-neutral accent for the tile initial
   host?: string // IMAP host for app-password providers
   mailboxes?: { value: string; label: string }[]
   appPasswordUrl?: string
@@ -20,7 +19,6 @@ export const PROVIDERS: Provider[] = [
     id: 'gmail',
     name: 'Gmail',
     hint: 'Google sign-in, or an app password',
-    color: '#ea4335',
     host: 'imap.gmail.com',
     mailboxes: [
       { value: 'INBOX', label: 'Inbox' },
@@ -29,12 +27,11 @@ export const PROVIDERS: Provider[] = [
     appPasswordUrl: 'https://myaccount.google.com/apppasswords',
     appPasswordSteps: 'Turn on 2-Step Verification, then create an app password named “Bubble Map”.',
   },
-  { id: 'outlook', name: 'Outlook / Hotmail', hint: 'Microsoft sign-in (Outlook.com, Hotmail, Live, Microsoft 365)', color: '#0a64ad' },
+  { id: 'outlook', name: 'Outlook / Hotmail', hint: 'Microsoft sign-in (Outlook.com, Hotmail, Live, Microsoft 365)' },
   {
     id: 'yahoo',
     name: 'Yahoo Mail',
     hint: 'App password',
-    color: '#6001d2',
     host: 'imap.mail.yahoo.com',
     appPasswordUrl: 'https://login.yahoo.com/account/security',
     appPasswordSteps: 'Account security → Generate app password.',
@@ -43,7 +40,6 @@ export const PROVIDERS: Provider[] = [
     id: 'icloud',
     name: 'iCloud Mail',
     hint: 'App-specific password',
-    color: '#3693f3',
     host: 'imap.mail.me.com',
     appPasswordUrl: 'https://account.apple.com/account/manage',
     appPasswordSteps: 'Sign-In and Security → App-Specific Passwords → +.',
@@ -52,7 +48,6 @@ export const PROVIDERS: Provider[] = [
     id: 'gmx',
     name: 'GMX',
     hint: 'Enable IMAP, then your password',
-    color: '#1c449b',
     host: 'imap.gmx.com',
     appPasswordSteps: 'In GMX settings, enable “POP3 & IMAP access” first. For gmx.de / gmx.net use imap.gmx.net in “Other”.',
   },
@@ -60,7 +55,6 @@ export const PROVIDERS: Provider[] = [
     id: 'zoho',
     name: 'Zoho Mail',
     hint: 'App password',
-    color: '#e42527',
     host: 'imap.zoho.com',
     appPasswordUrl: 'https://accounts.zoho.com/home#security/app_password',
     appPasswordSteps: 'Security → App passwords → Generate. EU accounts: imap.zoho.eu in “Other”.',
@@ -69,7 +63,6 @@ export const PROVIDERS: Provider[] = [
     id: 'fastmail',
     name: 'Fastmail',
     hint: 'App password',
-    color: '#0067b9',
     host: 'imap.fastmail.com',
     appPasswordUrl: 'https://app.fastmail.com/settings/security/apps',
     appPasswordSteps: 'Settings → Privacy & Security → App passwords → New (mail, IMAP).',
@@ -78,12 +71,11 @@ export const PROVIDERS: Provider[] = [
     id: 'aol',
     name: 'AOL Mail',
     hint: 'App password',
-    color: '#31459b',
     host: 'imap.aol.com',
     appPasswordUrl: 'https://login.aol.com/account/security',
     appPasswordSteps: 'Account security → Generate app password.',
   },
-  { id: 'other', name: 'Other (IMAP)', hint: 'Any provider with IMAP over SSL (port 993)', color: '#6b6a64' },
+  { id: 'other', name: 'Other (IMAP)', hint: 'Any provider with IMAP over SSL (port 993)' },
 ]
 
 export interface ImapOptions {
@@ -105,14 +97,17 @@ interface RelayMessage {
 async function relay<T>(payload: Record<string, unknown>, fetchImpl: typeof fetch, signal?: AbortSignal): Promise<T> {
   const res = await fetchImpl('/api/imap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string }
-  if (!res.ok) throw new MailError(data.error ?? 'generic', data.message ?? `The mail relay failed (${res.status}).`)
+  // the firewall answers 429 in plain text, before the relay runs
+  if (!res.ok) throw new MailError(data.error ?? (res.status === 429 ? 'rate' : 'generic'), data.message ?? `The mail relay failed (${res.status}).`)
   return data
 }
 
 /** Ask this site's relay function to read message headers over IMAP. */
 export async function fetchViaImap(opts: ImapOptions, fetchImpl: typeof fetch = fetch): Promise<MessageMeta[]> {
   const data = await relay<{ messages?: RelayMessage[] }>({ host: opts.host, email: opts.email, password: opts.password, limit: opts.limit, mailbox: opts.mailbox }, fetchImpl, opts.signal)
-  return relayToMeta(data.messages ?? [])
+  // "All Mail" folders also hold what you sent; you are not one of your senders
+  const self = opts.email.toLowerCase()
+  return relayToMeta(data.messages ?? []).filter((m) => m.fromEmail !== self)
 }
 
 /**

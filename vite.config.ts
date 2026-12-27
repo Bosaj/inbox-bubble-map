@@ -41,6 +41,7 @@ function preloadFonts(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        if (ctx.path.includes('redirect')) return html
         const fonts = Object.keys(ctx.bundle ?? {}).filter((f) => /(geist-latin-wght-normal|instrument-serif-latin-400-(normal|italic))-[\w-]+\.woff2$/.test(f))
         return { html, tags: fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${f}`, crossorigin: '' }, injectTo: 'head' as const })) }
       },
@@ -71,7 +72,26 @@ export default defineConfig({
       workbox: {
         // the app shell works offline; mail, sign-in and relays always go to the network
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        navigateFallbackDenylist: [/^\/api\//, /^\/redirect\.html/],
+        // redirect.html has its own headers, so it must never come from the cache; og.png is for link previews only
+        globIgnores: ['redirect.html', 'og.png', 'privacy.html'],
+        // The page itself comes from the network, so a new deployment shows on the next load.
+        // The stored copy answers only when the network is down or takes longer than 3 seconds.
+        navigateFallback: null,
+        directoryIndex: null as unknown as string,
+        // No navigation preload: the browser would also request the pages this worker leaves alone, so Google's
+        // one-time sign-in code was used twice and the sign-in reported as failed.
+        navigationPreload: false,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html'),
+            handler: 'NetworkFirst',
+            options: {
+              networkTimeoutSeconds: 3,
+              // no second copy: the precached page is the one whose scripts are stored with it
+              plugins: [{ cacheWillUpdate: async () => null, cachedResponseWillBeUsed: async () => caches.match('/index.html', { ignoreSearch: true }) }],
+            },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 3_000_000,
       },
     }),
@@ -79,7 +99,7 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), redirect: resolve(__dirname, 'redirect.html') },
+      input: { main: resolve(import.meta.dirname, 'index.html'), redirect: resolve(import.meta.dirname, 'redirect.html') },
     },
   },
   test: {
