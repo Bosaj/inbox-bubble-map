@@ -172,6 +172,14 @@ body {
   font-weight: 400;
 }
 
+/* iOS zooms the page when a focused field is smaller than 16px */
+@media (max-width: 1023px) {
+  input,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 h1,
 h2,
 h3 {

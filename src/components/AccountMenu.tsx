@@ -9,10 +9,10 @@ export function AccountMenu({ email, name, syncedAt, staySignedIn, busy, complet
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const initial = (name || email).trim().charAt(0).toUpperCase()
-  const item = 'press flex w-full min-h-10 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2 disabled:opacity-50'
+  const item = 'press flex w-full min-h-10 max-lg:min-h-12 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2 disabled:opacity-50'
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="dialog" aria-label={t.account.menu(email)} className="press inline-flex min-h-9 items-center gap-2 rounded-xl border border-line-strong px-1.5 pe-2 hover:border-ink-3">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="dialog" aria-label={t.account.menu(email)} className="press inline-flex min-h-9 max-lg:min-h-11 items-center gap-2 max-sm:gap-1 rounded-xl border border-line-strong px-1.5 pe-2 hover:border-ink-3">
         <span className="grid size-7 place-items-center rounded-lg bg-accent text-[13px] font-bold text-accent-ink">{initial}</span>
         <span className="hidden max-w-[160px] truncate text-[13px] font-medium md:inline" dir="ltr">
           {email}

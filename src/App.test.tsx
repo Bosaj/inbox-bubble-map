@@ -95,4 +95,28 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: /Remove from this device/ }))
     await waitFor(() => expect(screen.queryByText('Welcome back')).toBeNull())
   })
+
+  it('puts range, type and grouping in the Filters sheet on a phone, and opens senders in a bottom sheet', async () => {
+    const desktop = window.matchMedia
+    window.matchMedia = ((q: string) => ({ ...desktop(q), matches: q.includes('max-width'), addEventListener() {}, removeEventListener() {} })) as typeof window.matchMedia
+    try {
+      await openDemo()
+      expect(screen.queryByRole('radiogroup', { name: 'Time range' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+      const sheet = screen.getByRole('dialog')
+      await userEvent.click(within(sheet).getByRole('radio', { name: 'By address' }))
+      await userEvent.click(within(sheet).getByRole('button', { name: /People/ }))
+      expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent('1')
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Reset' }))
+      expect(screen.getByRole('button', { name: /^Filters/ })).not.toHaveTextContent('1')
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      expect(screen.getByRole('button', { name: 'Insights and cleanup picks' })).toHaveAttribute('aria-expanded', 'false')
+      await userEvent.click(screen.getAllByRole('button', { name: /Souk Deals/ })[0]!)
+      expect(screen.getByRole('button', { name: 'Souk Deals', expanded: true })).toBeInTheDocument()
+    } finally {
+      window.matchMedia = desktop
+    }
+  })
 })

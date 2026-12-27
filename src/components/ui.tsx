@@ -1,7 +1,23 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Category } from '../lib/aggregate'
 import { LOCALE, type Lang } from '../i18n'
+
+/** Live media query. */
+export function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = matchMedia(query)
+      m.addEventListener('change', cb)
+      return () => m.removeEventListener('change', cb)
+    },
+    () => matchMedia(query).matches,
+    () => false,
+  )
+}
+/** Phones and tablets: menus and the side panel become bottom sheets. */
+export const COMPACT = '(max-width: 1023px)'
+export const PHONE = '(max-width: 639px)'
 
 /** Category colours. Labels live in the string tables (t.cat). */
 export const CATEGORY_META: Record<Category, { color: string }> = {
@@ -23,7 +39,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', chi
     ghost: 'text-ink-2 hover:bg-surface-2 hover:text-ink',
     danger: 'bg-[var(--danger)] text-white hover:brightness-110 shadow-card',
   }[variant]
-  const s = size === 'md' ? 'min-h-11 px-4 text-[14px] rounded-xl gap-2' : 'min-h-9 px-3 text-[13px] rounded-lg gap-1.5'
+  const s = size === 'md' ? 'min-h-11 px-4 text-[14px] rounded-xl gap-2' : 'min-h-9 max-lg:min-h-11 px-3 text-[13px] rounded-lg gap-1.5'
   return (
     <button type="button" className={`press inline-flex items-center justify-center font-medium disabled:pointer-events-none disabled:opacity-50 ${v} ${s} ${className}`} {...rest}>
       {children}
@@ -34,7 +50,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', chi
 export function LinkButton({ href, children, variant = 'secondary', className = '' }: { href: string; children: ReactNode; variant?: 'primary' | 'secondary'; className?: string }) {
   const v = variant === 'primary' ? 'bg-accent text-accent-ink hover:bg-accent-hover' : 'bg-surface text-ink border border-line-strong hover:border-ink-3'
   return (
-    <a href={href} target="_blank" rel="noreferrer noopener" className={`press inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-medium ${v} ${className}`}>
+    <a href={href} target="_blank" rel="noreferrer noopener" className={`press inline-flex min-h-10 max-lg:min-h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-medium ${v} ${className}`}>
       {children}
     </a>
   )
@@ -65,7 +81,7 @@ export function Modal({ open, onClose, label, children, wide = false }: { open: 
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={label}
-      className={`m-auto ${wide ? 'w-[min(760px,calc(100vw-16px))]' : 'w-[min(460px,calc(100vw-24px))]'} rounded-[28px] border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-sm`}
+      className={`m-auto ${wide ? 'w-[min(760px,calc(100vw-16px))]' : 'w-[min(460px,calc(100vw-24px))]'} rounded-[28px] border border-line bg-surface-solid p-0 text-ink shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-sm`}
     >
       {open && children}
     </dialog>
@@ -74,7 +90,7 @@ export function Modal({ open, onClose, label, children, wide = false }: { open: 
 
 export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="press grid size-10 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
+    <button type="button" aria-label={label} onClick={onClick} className="press grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
       <X size={18} />
     </button>
   )

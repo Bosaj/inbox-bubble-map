@@ -2,8 +2,9 @@ import { ArrowLeft, Check, CircleCheckBig, ListChecks, Plus, Search, Sparkles } 
 import { gmailSearchUrl, lastMonths, perWeek, type Sender } from '../lib/aggregate'
 import type { Mailbox } from '../lib/mailbox'
 import { useI18n } from '../i18n'
+import { SenderAvatar } from './Avatar'
 import { MailSection, UnsubscribeActions, type OnApplied } from './MailUI'
-import { ago, Button, CATEGORY_META, currentLocale, dateFmt, Dot, LinkButton, num, pct, Stat } from './ui'
+import { ago, Button, currentLocale, dateFmt, Dot, LinkButton, num, pct, Stat } from './ui'
 
 interface DetailProps {
   sender: Sender
@@ -65,21 +66,19 @@ export function SenderDetail({ sender: s, inCleanup, onToggleCleanup, onCleaned,
   const oneClick = Boolean(s.oneClick && s.unsubHttp)
   return (
     <div className="enter">
-      <button type="button" onClick={onBack} className="press -ms-2 mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+      <button type="button" onClick={onBack} className="press -ms-2 mb-3 inline-flex min-h-9 max-lg:min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
         <ArrowLeft size={15} className="rtl:rotate-180" /> {t.allSenders}
       </button>
       <div className="flex items-start gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[18px] font-bold text-[var(--bubble-text)]" style={{ background: CATEGORY_META[s.category].color }}>
-          {s.label.trim().charAt(0).toUpperCase() || '?'}
-        </span>
+        <SenderAvatar sender={s} size={48} />
         <div className="min-w-0">
-          <h2 className="truncate text-[18px] font-semibold leading-tight" dir="auto">
-            {s.label}
+          <h2 className="text-[18px] [overflow-wrap:anywhere] font-semibold leading-tight">
+            <bdi>{s.label}</bdi>
           </h2>
-          <p className="truncate text-[13px] text-ink-3" dir="ltr">
-            {s.key.includes('@') ? s.key : s.domain}
+          <p className="text-[13px] text-ink-3 [overflow-wrap:anywhere]">
+            <bdi dir="ltr">{s.key.includes('@') ? s.key : s.domain}</bdi>
           </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] text-ink-2">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-ink-2">
             <Dot category={s.category} size={8} /> {t.cat[s.category].label}
             {s.gmailCategory && <span className="text-ink-3">· {t.gmailTabIs(s.gmailCategory)}</span>}
           </p>
@@ -124,8 +123,8 @@ export function SenderDetail({ sender: s, inCleanup, onToggleCleanup, onCleaned,
           <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-3">{t.recentSubjects}</h3>
           <ul className="space-y-1.5">
             {s.subjects.map((sub) => (
-              <li key={sub} className="truncate rounded-lg bg-surface-2 px-3 py-2 text-[13px]" dir="auto">
-                {sub}
+              <li key={sub} className="truncate rounded-lg bg-surface-2 px-3 py-2 text-[13px]">
+                <bdi>{sub}</bdi>
               </li>
             ))}
           </ul>
@@ -174,11 +173,11 @@ export function SenderList({ title, icon, senders, empty, onSelect, cleanup, onT
             const marked = cleanup.has(s.key)
             return (
               <li key={s.key} className="group flex items-center gap-1 rounded-xl px-2 hover:bg-surface-2">
-                <button type="button" onClick={() => onSelect(s.key)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-start">
-                  <Dot category={s.category} />
+                <button type="button" onClick={() => onSelect(s.key)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-start">
+                  <SenderAvatar sender={s} size={34} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-medium" dir="auto">
-                      {s.label}
+                    <span className="block truncate text-[13.5px] font-medium">
+                      <bdi>{s.label}</bdi>
                     </span>
                     <span className="block truncate text-[12px] text-ink-3">{t.rowMeta(num(s.count), pct(s.count ? s.unread / s.count : 0), ago(s.last))}</span>
                   </span>
@@ -189,7 +188,7 @@ export function SenderList({ title, icon, senders, empty, onSelect, cleanup, onT
                   aria-pressed={marked}
                   title={marked ? t.inCleanupList : t.addToCleanup}
                   onClick={() => onToggleCleanup(s.key)}
-                  className={`press grid size-10 shrink-0 place-items-center rounded-lg ${marked ? 'bg-accent text-accent-ink' : 'text-ink-3 hover:bg-surface hover:text-ink'}`}
+                  className={`press grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-lg ${marked ? 'bg-accent text-accent-ink' : 'text-ink-3 hover:bg-surface hover:text-ink'}`}
                 >
                   {marked ? <Check size={16} /> : <Plus size={16} />}
                 </button>

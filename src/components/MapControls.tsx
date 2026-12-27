@@ -1,12 +1,35 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Archive, BoxSelect, Check, CircleCheckBig, ListPlus, MailCheck, MousePointer2, PinOff, Sparkles, Trash2, X } from 'lucide-react'
 import type { Category } from '../lib/aggregate'
-import { activeFilterCount, NO_FILTERS, type ColorBy, type Filters, type LayoutMode, type SelectPreset } from '../lib/display'
-import { Dot } from './ui'
+import { type ColorBy, type Filters, type LayoutMode, type SelectPreset } from '../lib/display'
+import { CloseButton, COMPACT, Dot, useMedia } from './ui'
 import { useI18n } from '../i18n'
 import type { BulkAction } from './MailUI'
 
+/** Menu next to its button on a desktop, bottom sheet within thumb reach on a phone or tablet. */
 export function Popover({ children, onClose, width = 'w-80' }: { children: ReactNode; onClose: () => void; width?: string }) {
+  const { t } = useI18n()
+  const compact = useMedia(COMPACT)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  if (compact)
+    // portal: the header and toolbar blur their background, which would trap a fixed element inside them
+    return createPortal(
+      <div className="fixed inset-0 z-50 flex items-end justify-center">
+        <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
+        <div role="dialog" aria-modal="true" className="enter relative flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-[24px] border border-line bg-surface-solid shadow-pop">
+          <div className="flex justify-end px-2 pt-2">
+            <CloseButton label={t.close} onClick={onClose} />
+          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
+        </div>
+      </div>,
+      document.body,
+    )
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
@@ -29,7 +52,7 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
             role="radio"
             aria-checked={value === o.id}
             onClick={() => onChange(o.id)}
-            className={`press flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-start ${value === o.id ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
+            className={`press flex items-start gap-2.5 rounded-xl px-2.5 py-2 max-lg:py-2.5 text-start ${value === o.id ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
           >
             <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border ${value === o.id ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong'}`}>{value === o.id && <Check size={10} strokeWidth={3} />}</span>
             <span>
@@ -56,12 +79,14 @@ export function DisplayMenu(p: {
   pinned: number
   onUnpinAll: () => void
   onClose: () => void
+  extra?: ReactNode
 }) {
   const { t } = useI18n()
   const colorOptions = COLOR_IDS.map((id) => ({ id, label: t.colorOptions[id]![0], hint: t.colorOptions[id]![1] }))
   const layoutOptions = LAYOUT_IDS.map((id) => ({ id, label: t.layoutOptions[id]![0], hint: t.layoutOptions[id]![1] }))
   return (
     <Popover onClose={p.onClose}>
+      {p.extra}
       <Seg label={t.colorBy} value={p.colorBy} options={colorOptions} onChange={p.onColorBy} />
       <Seg label={t.layout} value={p.layout} options={layoutOptions} onChange={p.onLayout} />
       <label className="mb-3 flex cursor-pointer items-start justify-between gap-3 rounded-xl px-2.5 py-2 hover:bg-surface-2">
@@ -69,7 +94,7 @@ export function DisplayMenu(p: {
           <span className="block text-[13.5px] font-medium">{t.logos}</span>
           <span className="block text-[12px] text-ink-3">{t.logosHint}</span>
         </span>
-        <input type="checkbox" checked={p.logos} onChange={(e) => p.onLogos(e.target.checked)} className="mt-1 size-4 accent-[var(--accent)]" />
+        <input type="checkbox" checked={p.logos} onChange={(e) => p.onLogos(e.target.checked)} className="mt-1 size-4 max-lg:size-5 accent-[var(--accent)]" />
       </label>
       <button
         type="button"
@@ -84,32 +109,33 @@ export function DisplayMenu(p: {
   )
 }
 
-export function FiltersMenu({ filters, onChange, tabs, onClose }: { filters: Filters; onChange: (f: Filters) => void; tabs: string[]; onClose: () => void }) {
+export function FiltersMenu({ filters, onChange, tabs, onClose, extra, active, onReset }: { filters: Filters; onChange: (f: Filters) => void; tabs: string[]; onClose: () => void; extra?: ReactNode; active: number; onReset: () => void }) {
   const { t } = useI18n()
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   return (
     <Popover onClose={onClose}>
       <div className="mb-3 flex items-center justify-between">
         <p className="text-[14px] font-semibold">{t.filters}</p>
-        <button type="button" onClick={() => onChange(NO_FILTERS)} disabled={!activeFilterCount(filters)} className="text-[12.5px] font-medium text-accent disabled:opacity-40">
+        <button type="button" onClick={onReset} disabled={!active} className="text-[12.5px] max-lg:min-h-11 max-lg:px-3 max-lg:text-[14px] font-medium text-accent disabled:opacity-40">
           {t.reset}
         </button>
       </div>
+      {extra}
       <label className="mb-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 hover:bg-surface-2">
         <span className="text-[13.5px] font-medium">{t.unsubOnly}</span>
-        <input type="checkbox" checked={filters.unsubOnly} onChange={(e) => set({ unsubOnly: e.target.checked })} className="size-4 accent-[var(--accent)]" />
+        <input type="checkbox" checked={filters.unsubOnly} onChange={(e) => set({ unsubOnly: e.target.checked })} className="size-4 max-lg:size-5 accent-[var(--accent)]" />
       </label>
       <label className="mb-3 block px-2.5">
         <span className="mb-1 flex justify-between text-[13px] font-medium">
           {t.unreadAtLeast} <span className="tabular text-ink-2">{filters.minUnread}%</span>
         </span>
-        <input type="range" min={0} max={100} step={5} value={filters.minUnread} onChange={(e) => set({ minUnread: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
+        <input type="range" min={0} max={100} step={5} value={filters.minUnread} onChange={(e) => set({ minUnread: Number(e.target.value) })} className="w-full max-lg:h-9 accent-[var(--accent)]" />
       </label>
       <label className="mb-3 block px-2.5">
         <span className="mb-1 flex justify-between text-[13px] font-medium">
           {t.atLeast} <span className="tabular text-ink-2">{t.nMessages(filters.minCount)}</span>
         </span>
-        <input type="range" min={1} max={100} value={filters.minCount} onChange={(e) => set({ minCount: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
+        <input type="range" min={1} max={100} value={filters.minCount} onChange={(e) => set({ minCount: Number(e.target.value) })} className="w-full max-lg:h-9 accent-[var(--accent)]" />
       </label>
       <div className="mb-3 px-2.5">
         <p className="mb-1.5 text-[13px] font-medium">{t.lastWrote}</p>
@@ -120,7 +146,7 @@ export function FiltersMenu({ filters, onChange, tabs, onClose }: { filters: Fil
               type="button"
               aria-pressed={filters.lastSeenDays === d}
               onClick={() => set({ lastSeenDays: d })}
-              className={`press min-h-8 rounded-lg border px-2.5 text-[12.5px] font-medium ${filters.lastSeenDays === d ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
+              className={`press min-h-8 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium ${filters.lastSeenDays === d ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
             >
               {d === null ? t.anyTime : t.days(d)}
             </button>
@@ -137,7 +163,7 @@ export function FiltersMenu({ filters, onChange, tabs, onClose }: { filters: Fil
                 type="button"
                 aria-pressed={filters.tab === tab}
                 onClick={() => set({ tab })}
-                className={`press min-h-8 rounded-lg border px-2.5 text-[12.5px] font-medium capitalize ${filters.tab === tab ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
+                className={`press min-h-8 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium capitalize ${filters.tab === tab ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
               >
                 {tab ?? t.allTabs}
               </button>
@@ -181,13 +207,13 @@ export function SelectMenu({ tool, onTool, onPreset, onClear, count, onClose }: 
       <p className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-3">{t.select}</p>
       <div className="grid gap-0.5">
         {presets.map((p) => (
-          <button key={p.id} type="button" onClick={() => onPreset(p.id)} className="press flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2">
+          <button key={p.id} type="button" onClick={() => onPreset(p.id)} className="press flex min-h-9 max-lg:min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2">
             {p.icon} {p.label}
           </button>
         ))}
       </div>
       {count > 0 && (
-        <button type="button" onClick={onClear} className="press mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-accent hover:bg-surface-2">
+        <button type="button" onClick={onClear} className="press mt-2 inline-flex min-h-9 max-lg:min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-accent hover:bg-surface-2">
           <X size={14} /> {t.clearSel(count)}
         </button>
       )}
@@ -232,9 +258,9 @@ export function Legend({ colorBy }: { colorBy: ColorBy }) {
 
 export function GroupBar({ count, onCleanup, onPop, onClear, onMail }: { count: number; onCleanup: () => void; onPop: () => void; onClear: () => void; onMail?: (action: BulkAction) => void }) {
   const { t } = useI18n()
-  const item = 'press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 font-medium hover:bg-surface-2'
+  const item = 'press inline-flex min-h-9 max-lg:min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-medium hover:bg-surface-2'
   return (
-    <div role="toolbar" aria-label={t.selectedBar} className="glass enter absolute inset-x-0 bottom-16 z-20 mx-auto flex w-fit max-w-[calc(100%-24px)] items-center gap-1 overflow-x-auto rounded-2xl border border-line p-1.5 text-[13px] [scrollbar-width:none]">
+    <div role="toolbar" aria-label={t.selectedBar} className="enter absolute inset-x-0 z-20 mx-auto bg-surface-solid shadow-pop flex w-fit max-w-[calc(100%-24px)] items-center gap-1 max-lg:top-3 max-lg:flex-wrap max-lg:justify-center lg:bottom-16 lg:overflow-x-auto rounded-2xl border border-line p-1.5 text-[13px] [scrollbar-width:none]">
       <span className="tabular shrink-0 px-2.5 font-semibold">{t.selected(count)}</span>
       <button type="button" onClick={onCleanup} className={item}>
         <ListPlus size={15} className="text-accent" /> {t.addCleanup}
@@ -256,7 +282,7 @@ export function GroupBar({ count, onCleanup, onPop, onClear, onMail }: { count: 
           <CircleCheckBig size={15} className="text-accent" /> {t.popAll}
         </button>
       )}
-      <button type="button" aria-label={t.clearSelection} onClick={onClear} className="press grid size-9 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-surface-2 hover:text-ink">
+      <button type="button" aria-label={t.clearSelection} onClick={onClear} className="press grid size-9 max-lg:size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-surface-2 hover:text-ink">
         <X size={15} />
       </button>
     </div>

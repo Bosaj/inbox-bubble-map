@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BoxSelect, ChevronDown, Download, FileCode2, Filter, Image as ImageIcon, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as ImageIcon, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
 import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type Filters, type LayoutMode } from './lib/display'
-import { DisplayMenu, FiltersMenu, GroupBar, Legend, SelectMenu } from './components/MapControls'
+import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
 import { fetchViaImap, imapMailbox, type Provider } from './lib/providers'
 import { fetchOutlookMetadata, msClientId, outlookLogout, outlookMailbox, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
@@ -20,7 +20,8 @@ import { ImportScreen, type Progress } from './components/ImportScreen'
 import { BubbleMap } from './components/BubbleMap'
 import { CleanupIcon, SenderDetail, SenderList } from './components/SidePanel'
 import { SenderTable } from './components/SenderTable'
-import { Button, Dot, minutes, num, pct, setLocale } from './components/ui'
+import { Button, COMPACT, Dot, minutes, num, pct, PHONE, setLocale, useMedia } from './components/ui'
+import { LogosContext } from './components/Avatar'
 import { ConfirmAction, errorText, type BulkAction } from './components/MailUI'
 import { InstallButton, LangSwitch } from './components/LangSwitch'
 import { I18nContext, initialLang, STRINGS, type Lang } from './i18n'
@@ -108,7 +109,9 @@ export default function App() {
   const [groupBy, setGroupBy] = useState<GroupBy>('domain')
   const [cats, setCats] = useState<Set<Category>>(new Set(CATEGORIES))
   const [query, setQuery] = useState('')
-  const [topN, setTopN] = useState(120)
+  const compact = useMedia(COMPACT)
+  const [topN, setTopN] = useState(() => (matchMedia(PHONE).matches ? 50 : 120))
+  const [panelOpen, setPanelOpen] = useState(false) // bottom sheet on small screens
   const [view, setView] = useState<'map' | 'table'>('map')
   const [selected, setSelected] = useState<string | null>(null)
   const [cleanup, setCleanup] = useState<Set<string>>(new Set())
@@ -129,7 +132,7 @@ export default function App() {
   const [unpinToken, setUnpinToken] = useState(0)
   const [pinnedCount, setPinnedCount] = useState(0)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
-  const [menu, setMenu] = useState<'display' | 'filters' | 'select' | null>(null)
+  const [menu, setMenu] = useState<'display' | 'filters' | 'select' | 'more' | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
@@ -582,6 +585,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // a newly opened sender starts at its top, wherever the list was scrolled to
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    panel.scrollTop = 0 // the sheet scrolls here,
+    panel.parentElement!.scrollTop = 0 // the desktop column scrolls its aside
+  }, [selected])
+
+  const select = (key: string | null) => {
+    setSelected(key)
+    setPanelOpen(key !== null)
+  }
+
   const popSender = (key: string, label: string) => {
     setSelected(null)
     setPopping((p) => new Set(p).add(key))
@@ -732,54 +749,124 @@ export default function App() {
 
   const sourceText = source.kind === 'demo' ? t.demoInbox : source.kind === 'file' ? source.name : t.newest(source.name, num(source.count))
 
+  // the toolbar shows these on a desktop; small screens have them inside the menus
+  const rangeControl = (
+    <div role="radiogroup" aria-label={t.timeRange} className="flex shrink-0 rounded-xl border border-line-strong p-0.5 text-[13px]">
+      {RANGES.map((d) => (
+        <button key={String(d)} type="button" role="radio" aria-checked={range === d} onClick={() => setRange(d)} className={`press min-h-9 max-lg:min-h-11 max-lg:flex-1 rounded-lg px-2.5 font-medium ${range === d ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+          {t.ranges[d === null ? 'all' : String(d)]}
+        </button>
+      ))}
+    </div>
+  )
+  const typeControl = (
+    <div role="group" aria-label={t.typeFilter} className="flex shrink-0 gap-1.5 flex-wrap">
+      {CATEGORIES.map((c) => {
+        const on = cats.has(c)
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={on}
+            title={t.cat[c].hint}
+            onClick={() => toggleCat(c)}
+            className={`press inline-flex min-h-10 max-lg:min-h-11 items-center gap-2 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-line-strong bg-surface text-ink' : 'border-dashed border-line text-ink-3 line-through'}`}
+          >
+            <Dot category={c} size={9} />
+            {t.cat[c].label}
+            <span className="tabular text-ink-3">{counts[c]}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+  const groupControl = (
+    <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
+      {(['domain', 'sender'] as const).map((g) => (
+        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-9 max-lg:min-h-11 max-lg:flex-1 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+          {g === 'domain' ? t.byCompany : t.byAddress}
+        </button>
+      ))}
+    </div>
+  )
+  const topControl = (
+    <label className="flex items-center gap-1.5 max-lg:justify-between max-lg:px-2.5 text-[13px] text-ink-2">
+                  {t.show}
+                  <select value={topN} onChange={(e) => setTopN(Number(e.target.value))} className="min-h-9 max-lg:min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
+                    <option value={50}>{t.top(50)}</option>
+                    <option value={120}>{t.top(120)}</option>
+                    <option value={250}>{t.top(250)}</option>
+                    <option value={100000}>{t.all}</option>
+                  </select>
+                </label>
+  )
+  const section = (label: string, control: ReactNode) => (
+    <div className="mb-4 px-2.5">
+      <p className="mb-1.5 text-[13px] font-medium">{label}</p>
+      {control}
+    </div>
+  )
+  const filterCount = activeFilterCount(filters) + (compact ? Number(range !== null) + Number(cats.size < CATEGORIES.length) : 0)
+  const partial = view === 'map' && filtered.length > shown.length ? t.showing(num(shown.length), num(filtered.length)) : ''
+  const statItems = [
+    [t.stats.messages, num(summary.messages)],
+    [t.stats.senders, num(summary.senders)],
+    [t.stats.lists, pct(summary.bulkShare)],
+    [t.stats.unsub, num(summary.unsubscribable)],
+    [t.stats.unread, pct(summary.messages ? summary.unread / summary.messages : 0)],
+  ]
+  const themeButton = (
+    <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-9 max-lg:size-11 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
+      {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  )
+  const status =
+    syncing && !stream ? (
+      <span role="status" className="inline-flex items-center gap-1.5 text-accent">
+        <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-accent" /> {t.account.syncing}
+      </span>
+    ) : stream ? (
+      <span role="status" className="tabular inline-flex items-center gap-1.5 text-accent">
+        <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-accent" /> {stream.all ? t.account.backfill(num(stream.done), stream.total ? num(stream.total) : '', stream.eta ? minutes(stream.eta) : undefined) : t.loadingMore(num(stream.done), num(stream.total))}
+      </span>
+    ) : (
+      sourceText
+    )
+
   return (
     <I18nContext.Provider value={i18n}>
-    <div className="aurora flex min-h-dvh flex-col lg:h-dvh">
-      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <img src="/favicon.svg" alt="" className="size-9 rounded-xl" />
+    <LogosContext.Provider value={logos}>
+    <div className="aurora flex h-dvh flex-col overflow-hidden">
+      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 py-2 sm:px-6 lg:gap-y-3 lg:py-3">
+        <div className="flex min-w-0 items-center gap-3 max-sm:gap-2.5">
+          <img src="/favicon.svg" alt="" className="size-9 rounded-xl max-sm:size-8" />
           <div className="min-w-0">
-            <p className="font-display text-[22px] leading-none">
+            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px]">
               {t.brand.before}
               <em className="text-accent">{t.brand.em}</em>
               {t.brand.after}
             </p>
-            <p className="truncate text-[12px] text-ink-3">
-              {syncing && !stream ? (
-                <span role="status" className="inline-flex items-center gap-1.5 text-accent">
-                  <span className="inline-block size-2 animate-pulse rounded-full bg-accent" /> {t.account.syncing}
-                </span>
-              ) : stream ? (
-                <span role="status" className="tabular inline-flex items-center gap-1.5 text-accent">
-                  <span className="inline-block size-2 animate-pulse rounded-full bg-accent" /> {stream.all ? t.account.backfill(num(stream.done), stream.total ? num(stream.total) : '', stream.eta ? minutes(stream.eta) : undefined) : t.loadingMore(num(stream.done), num(stream.total))}
-                </span>
-              ) : (
-                sourceText
-              )}
+            <p className="truncate text-[12px] text-ink-3 max-sm:hidden">
+              {status}
+              {compact && partial && ` · ${partial}`}
             </p>
           </div>
         </div>
-        <dl className="tabular order-3 flex w-full gap-6 overflow-x-auto text-[13px] sm:order-none sm:w-auto">
-          {[
-            [t.stats.messages, num(summary.messages)],
-            [t.stats.senders, num(summary.senders)],
-            [t.stats.lists, pct(summary.bulkShare)],
-            [t.stats.unsub, num(summary.unsubscribable)],
-            [t.stats.unread, pct(summary.messages ? summary.unread / summary.messages : 0)],
-          ].map(([k, v]) => (
+        <dl className="tabular hidden gap-6 text-[13px] lg:flex">
+          {statItems.map(([k, v]) => (
             <div key={k} className="shrink-0">
               <dt className="text-[11.5px] text-ink-3">{k}</dt>
               <dd className="text-[16px] font-semibold">{v}</dd>
             </div>
           ))}
         </dl>
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5 max-sm:gap-0.5">
           <div className="relative">
-            <Button size="sm" variant="ghost" onClick={() => setExportOpen((v) => !v)} aria-expanded={exportOpen} aria-haspopup="menu">
-              <Download size={15} /> <span className="hidden sm:inline">{t.export}</span> <ChevronDown size={14} />
+            <Button size="sm" variant="ghost" onClick={() => setExportOpen((v) => !v)} aria-expanded={exportOpen} aria-haspopup="dialog" aria-label={t.export}>
+              <Download size={16} /> <span className="hidden sm:inline">{t.export}</span> <ChevronDown size={14} className="max-sm:hidden" />
             </Button>
             {exportOpen && (
-              <div role="menu" className="enter absolute end-0 top-11 z-30 w-72 rounded-2xl border border-line bg-surface p-1.5 shadow-pop" onMouseLeave={() => setExportOpen(false)}>
+              <Popover onClose={() => setExportOpen(false)} width="w-80">
                 {[
                   { icon: <Sheet size={15} />, label: t.exportItems.csv, hint: cleanupList.length ? t.exportItems.csvCleanup : t.exportItems.csvAll, disabled: false, run: () => download('inbox-senders.csv', toCsv(cleanupList.length ? cleanupList : filtered), 'text/csv;charset=utf-8') },
                   { icon: <Filter size={15} />, label: t.exportItems.gmail, hint: cleanupList.length ? t.exportItems.gmailHint : t.exportItems.needsCleanup, disabled: !cleanupList.length, run: () => download('gmail-filters.xml', toGmailFilters(cleanupList), 'application/xml') },
@@ -789,13 +876,12 @@ export default function App() {
                   <button
                     key={item.label}
                     type="button"
-                    role="menuitem"
                     disabled={item.disabled}
                     onClick={() => {
                       setExportOpen(false)
                       void item.run()
                     }}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-surface-2 disabled:opacity-45"
+                    className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-surface-2 disabled:opacity-45 max-lg:py-3"
                   >
                     <span className="mt-0.5 text-accent">{item.icon}</span>
                     <span>
@@ -804,7 +890,7 @@ export default function App() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </Popover>
             )}
           </div>
           {account ? (
@@ -833,76 +919,94 @@ export default function App() {
               }}
               title={t.newImportHint}
             >
-              <RotateCcw size={15} /> <span className="hidden sm:inline">{t.newImport}</span>
+              <RotateCcw size={16} /> <span className="max-sm:sr-only">{t.newImport}</span>
             </Button>
           )}
           <span className="hidden md:inline-flex">
             <InstallButton />
           </span>
-          <LangSwitch />
-          <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-9 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
-            {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
+          <span className="hidden items-center gap-1.5 sm:flex">
+            <LangSwitch />
+            {themeButton}
+          </span>
+          <span className="sm:hidden">
+            <Button size="sm" variant="ghost" className="w-11" onClick={() => setMenu(menu === 'more' ? null : 'more')} aria-expanded={menu === 'more'} aria-label={t.more}>
+              <Ellipsis size={18} />
+            </Button>
+            {menu === 'more' && (
+              <Popover onClose={() => setMenu(null)}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <LangSwitch />
+                  {themeButton}
+                </div>
+                <div className="mt-3">
+                  <InstallButton />
+                </div>
+              </Popover>
+            )}
+          </span>
         </div>
+        <p className="w-full text-[12px] text-ink-3 sm:hidden [overflow-wrap:anywhere]">
+          {status}
+          {partial && ` · ${partial}`}
+        </p>
       </header>
 
-      <div className="glass relative z-10 flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line px-4 py-2.5 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:overflow-visible">
-        <label className="relative flex min-w-[180px] flex-1 shrink-0 items-center sm:max-w-xs">
+      <div className="glass relative z-10 flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 sm:px-6 lg:py-2.5">
+        <label className="relative flex min-w-0 flex-1 items-center max-md:basis-[calc(100%-120px)] lg:min-w-[180px] lg:max-w-xs">
           <Search size={15} className="pointer-events-none absolute start-3 text-ink-3" />
           <span className="sr-only">{t.searchLabel}</span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.search}
-            className="min-h-10 w-full rounded-xl border border-line-strong bg-surface-2 ps-9 pe-9 text-[13.5px] outline-none focus:border-accent"
+            className="min-h-10 w-full rounded-xl border border-line-strong bg-surface-2 ps-9 pe-10 text-[13.5px] max-lg:min-h-11 outline-none focus:border-accent"
           />
           {query && (
-            <button type="button" aria-label={t.clearSearch} onClick={() => setQuery('')} className="absolute end-1 grid size-8 place-items-center rounded-lg text-ink-3 hover:text-ink">
+            <button type="button" aria-label={t.clearSearch} onClick={() => setQuery('')} className="absolute end-1 grid size-8 max-lg:size-10 place-items-center rounded-lg text-ink-3 hover:text-ink">
               <X size={14} />
             </button>
           )}
         </label>
 
-        <div role="radiogroup" aria-label={t.timeRange} className="flex shrink-0 rounded-xl border border-line-strong p-0.5 text-[13px]">
-          {RANGES.map((d) => (
-            <button key={String(d)} type="button" role="radio" aria-checked={range === d} onClick={() => setRange(d)} className={`press min-h-9 rounded-lg px-2.5 font-medium ${range === d ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
-              {t.ranges[d === null ? 'all' : String(d)]}
-            </button>
-          ))}
-        </div>
+        {!compact && rangeControl}
+        {!compact && typeControl}
 
-        <div role="group" aria-label={t.typeFilter} className="flex shrink-0 gap-1.5 lg:flex-wrap">
-          {CATEGORIES.map((c) => {
-            const on = cats.has(c)
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={on}
-                title={t.cat[c].hint}
-                onClick={() => toggleCat(c)}
-                className={`press inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-line-strong bg-surface text-ink' : 'border-dashed border-line text-ink-3 line-through'}`}
-              >
-                <Dot category={c} size={9} />
-                {t.cat[c].label}
-                <span className="tabular text-ink-3">{counts[c]}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="ms-auto flex shrink-0 items-center gap-2">
-          <div className="relative">
-            <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
+        <div className="ms-auto flex shrink-0 items-center gap-2 max-md:contents">
+          <div className="relative max-md:order-2 max-md:flex-1">
+            <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
               <SlidersHorizontal size={15} /> {t.filters}
-              {activeFilterCount(filters) > 0 && <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{activeFilterCount(filters)}</span>}
+              {filterCount > 0 && <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{filterCount}</span>}
             </button>
-            {menu === 'filters' && <FiltersMenu filters={filters} onChange={setFilters} tabs={gmailTabs} onClose={() => setMenu(null)} />}
+            {menu === 'filters' && (
+              <FiltersMenu
+                filters={filters}
+                onChange={setFilters}
+                tabs={gmailTabs}
+                onClose={() => setMenu(null)}
+                active={filterCount}
+                onReset={() => {
+                  setFilters(NO_FILTERS)
+                  if (!compact) return
+                  setRange(null)
+                  setCats(new Set(CATEGORIES))
+                }}
+                extra={
+                  compact && (
+                    <>
+                      {section(t.timeRange, rangeControl)}
+                      {section(t.typeFilter, typeControl)}
+                      {section(t.groupBy, groupControl)}
+                    </>
+                  )
+                }
+              />
+            )}
           </div>
           {view === 'map' && (
             <>
-              <div className="relative">
-                <button type="button" onClick={() => setMenu(menu === 'display' ? null : 'display')} aria-expanded={menu === 'display'} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
+              <div className="relative max-md:order-2 max-md:flex-1">
+                <button type="button" onClick={() => setMenu(menu === 'display' ? null : 'display')} aria-expanded={menu === 'display'} className="press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
                   <Palette size={15} /> {t.display}
                 </button>
                 {menu === 'display' && (
@@ -916,15 +1020,16 @@ export default function App() {
                     pinned={pinnedCount}
                     onUnpinAll={() => setUnpinToken((n) => n + 1)}
                     onClose={() => setMenu(null)}
+                    extra={compact && <div className="mb-4">{topControl}</div>}
                   />
                 )}
               </div>
-              <div className="relative">
+              <div className="relative max-md:order-2 max-md:flex-1">
                 <button
                   type="button"
                   onClick={() => setMenu(menu === 'select' ? null : 'select')}
                   aria-expanded={menu === 'select'}
-                  className={`press inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${tool === 'select' || multi.size ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-3'}`}
+                  className={`press inline-flex min-h-10 max-lg:min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${tool === 'select' || multi.size ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-ink-3'}`}
                 >
                   <BoxSelect size={15} /> {t.select}
                   {multi.size ? <span className="tabular rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{multi.size}</span> : null}
@@ -948,43 +1053,27 @@ export default function App() {
               </div>
             </>
           )}
-          <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
-            {(['domain', 'sender'] as const).map((g) => (
-              <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-9 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
-                {g === 'domain' ? t.byCompany : t.byAddress}
-              </button>
-            ))}
-          </div>
-          {view === 'map' && (
-            <label className="flex items-center gap-1.5 text-[13px] text-ink-2">
-              {t.show}
-              <select value={topN} onChange={(e) => setTopN(Number(e.target.value))} className="min-h-9 rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink">
-                <option value={50}>{t.top(50)}</option>
-                <option value={120}>{t.top(120)}</option>
-                <option value={250}>{t.top(250)}</option>
-                <option value={100000}>{t.all}</option>
-              </select>
-            </label>
-          )}
-          <div role="radiogroup" aria-label={t.view} className="flex rounded-xl border border-line-strong p-0.5">
-            <button type="button" role="radio" aria-checked={view === 'map'} aria-label={t.mapView} title={t.mapView} onClick={() => setView('map')} className={`press grid size-9 place-items-center rounded-lg ${view === 'map' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
+          {!compact && groupControl}
+          {!compact && view === 'map' && topControl}
+          <div role="radiogroup" aria-label={t.view} className="flex shrink-0 rounded-xl max-md:order-1 border border-line-strong p-0.5">
+            <button type="button" role="radio" aria-checked={view === 'map'} aria-label={t.mapView} title={t.mapView} onClick={() => setView('map')} className={`press grid size-9 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'map' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <MapIcon size={16} />
             </button>
-            <button type="button" role="radio" aria-checked={view === 'table'} aria-label={t.tableView} title={t.tableView} onClick={() => setView('table')} className={`press grid size-9 place-items-center rounded-lg ${view === 'table' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
+            <button type="button" role="radio" aria-checked={view === 'table'} aria-label={t.tableView} title={t.tableView} onClick={() => setView('table')} className={`press grid size-9 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'table' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <Table2 size={16} />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <main className="relative h-[min(100vw,640px)] min-h-[380px] border-line lg:h-auto lg:border-e">
+      <div className="relative flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_400px]">
+        <main className="relative min-h-0 flex-1 border-line max-lg:mb-14 lg:border-e">
           {view === 'map' ? (
             <>
               <BubbleMap
                 senders={shown}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={select}
                 matches={matches}
                 popping={popping}
                 svgRef={svgRef}
@@ -997,9 +1086,9 @@ export default function App() {
                 unpinToken={unpinToken}
                 onPinned={setPinnedCount}
               />
-              <div className="glass pointer-events-none absolute bottom-3 start-3 max-w-[calc(100%-80px)] rounded-xl border border-line px-3 py-2 text-[11.5px] text-ink-2">
+              <div className={compact ? 'pointer-events-none absolute bottom-0 start-0 flex min-h-14 max-w-[calc(100%-156px)] flex-col justify-center ps-4 text-[11.5px] leading-tight text-ink-2' : 'glass pointer-events-none absolute bottom-3 start-3 max-w-[calc(100%-80px)] rounded-xl border border-line px-3 py-2 text-[11.5px] text-ink-2'}>
                 <Legend colorBy={colorBy} />
-                <p className="mt-1 hidden text-ink-3 sm:block">{t.mapFooter(layout === 'orbit')}</p>
+                <p className="mt-1 hidden text-ink-3 lg:block">{t.mapFooter(layout === 'orbit')}</p>
               </div>
               {multi.size > 0 && (
                 <GroupBar
@@ -1021,17 +1110,33 @@ export default function App() {
             </>
           ) : (
             <div className="absolute inset-0 bg-surface">
-              <SenderTable senders={tableRows} selected={selected} onSelect={setSelected} cleanup={cleanup} />
+              <SenderTable senders={tableRows} selected={selected} onSelect={select} cleanup={cleanup} />
             </div>
           )}
-          {view === 'map' && filtered.length > shown.length && (
+          {!compact && view === 'map' && filtered.length > shown.length && (
             <p className="pointer-events-none absolute end-3 top-3 rounded-lg bg-surface/85 px-2.5 py-1.5 text-[12px] text-ink-3 backdrop-blur">
               {t.showing(num(shown.length), num(filtered.length))}
             </p>
           )}
         </main>
 
-        <aside className="glass min-h-0 overflow-y-auto p-5">
+        <aside
+          className={
+            compact
+              ? `absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface-solid shadow-pop transition-[height] duration-200 ${panelOpen ? 'h-[min(78%,640px)]' : 'h-14'}`
+              : 'glass min-h-0 overflow-y-auto p-5'
+          }
+        >
+          {compact && (
+            <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen((v) => !v)} className="press relative flex min-h-14 shrink-0 items-center gap-2 px-5 pt-1 text-start text-[14px] font-semibold active:scale-100">
+              <span aria-hidden className="absolute inset-x-0 top-1.5 mx-auto h-1 w-9 rounded-full bg-line-strong" />
+              <span className="min-w-0 flex-1 truncate">
+                <bdi>{selectedSender ? selectedSender.label : t.sheetTitle}</bdi>
+              </span>
+              <ChevronDown size={18} className={`shrink-0 text-ink-3 transition-transform ${panelOpen ? '' : 'rotate-180'}`} />
+            </button>
+          )}
+          <div ref={panelRef} className={compact ? `min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(24px+env(safe-area-inset-bottom))] sm:px-6 ${panelOpen ? '' : 'hidden'}` : ''}>
           {selectedSender ? (
             <SenderDetail
               key={selectedSender.key}
@@ -1046,12 +1151,22 @@ export default function App() {
             />
           ) : (
             <>
+              {compact && (
+                <dl className="tabular mb-4 grid grid-cols-3 gap-x-3 gap-y-2.5 text-[13px] sm:grid-cols-5">
+                  {statItems.map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[12px] leading-tight text-ink-3">{k}</dt>
+                      <dd className="text-[16px] font-semibold">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               <Insights data={stats} cleaned={cleaned.size} onSelect={(x) => setSelected(x.key)} />
               <div role="tablist" aria-label={t.panel} className="mb-4 flex rounded-xl bg-surface-2 p-1 text-[13px]">
-                <button type="button" role="tab" aria-selected={tab === 'candidates'} onClick={() => setTab('candidates')} className={`press min-h-9 flex-1 rounded-lg font-medium ${tab === 'candidates' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
+                <button type="button" role="tab" aria-selected={tab === 'candidates'} onClick={() => setTab('candidates')} className={`press min-h-9 max-lg:min-h-11 flex-1 rounded-lg font-medium ${tab === 'candidates' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
                   {t.tabPicks}
                 </button>
-                <button type="button" role="tab" aria-selected={tab === 'cleanup'} onClick={() => setTab('cleanup')} className={`press min-h-9 flex-1 rounded-lg font-medium ${tab === 'cleanup' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
+                <button type="button" role="tab" aria-selected={tab === 'cleanup'} onClick={() => setTab('cleanup')} className={`press min-h-9 max-lg:min-h-11 flex-1 rounded-lg font-medium ${tab === 'cleanup' ? 'bg-surface text-ink shadow-card' : 'text-ink-2'}`}>
                   {t.tabCleanup} {cleanup.size > 0 && <span className="tabular ms-1 rounded-full bg-accent px-1.5 text-[11px] text-accent-ink">{cleanup.size}</span>}
                 </button>
               </div>
@@ -1061,7 +1176,7 @@ export default function App() {
                   icon={<Target size={16} className="text-accent" />}
                   senders={candidates}
                   empty={t.picksEmpty}
-                  onSelect={setSelected}
+                  onSelect={select}
                   cleanup={cleanup}
                   onToggleCleanup={toggleCleanup}
                 />
@@ -1071,22 +1186,23 @@ export default function App() {
                   icon={<CleanupIcon size={16} className="text-accent" />}
                   senders={cleanupList}
                   empty={t.cleanupEmpty(<strong>+</strong>)}
-                  onSelect={setSelected}
+                  onSelect={select}
                   cleanup={cleanup}
                   onToggleCleanup={toggleCleanup}
                 />
               )}
             </>
           )}
+          </div>
         </aside>
       </div>
       {toast && (
         <div role="status" className="enter fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-2xl bg-ink px-4 py-2.5 text-[13.5px] text-surface shadow-pop">
           <span className="truncate">{t.popped(toast.label)}</span>
-          <button type="button" onClick={() => undoPop(toast.key)} className="press inline-flex min-h-9 items-center gap-1 rounded-lg px-2 font-semibold text-[var(--c-people)] hover:bg-white/10">
+          <button type="button" onClick={() => undoPop(toast.key)} className="press inline-flex min-h-9 max-lg:min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-[var(--c-people)] hover:bg-white/10">
             <Undo2 size={14} /> {t.undo}
           </button>
-          <button type="button" aria-label={t.dismiss} onClick={() => setToast(null)} className="press grid size-8 place-items-center rounded-lg opacity-70 hover:opacity-100">
+          <button type="button" aria-label={t.dismiss} onClick={() => setToast(null)} className="press grid size-8 max-lg:size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
             <X size={14} />
           </button>
         </div>
@@ -1094,7 +1210,7 @@ export default function App() {
       {notice && !toast && (
         <div role="status" className="enter fixed inset-x-0 bottom-5 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-3 rounded-2xl bg-ink px-4 py-2.5 text-[13.5px] text-surface shadow-pop">
           <span>{notice}</span>
-          <button type="button" aria-label={t.dismiss} onClick={() => setNotice(null)} className="press grid size-8 place-items-center rounded-lg opacity-70 hover:opacity-100">
+          <button type="button" aria-label={t.dismiss} onClick={() => setNotice(null)} className="press grid size-8 max-lg:size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100">
             <X size={14} />
           </button>
         </div>
@@ -1112,6 +1228,7 @@ export default function App() {
         onClose={() => setGroupAction(null)}
       />
     </div>
+    </LogosContext.Provider>
     </I18nContext.Provider>
   )
 }

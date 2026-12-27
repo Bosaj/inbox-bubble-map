@@ -66,8 +66,8 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
         <InstallButton />
         <LangSwitch />
       </div>
-      <main className="mx-auto flex min-h-dvh max-w-5xl flex-col justify-center gap-10 px-5 py-12 lg:flex-row lg:items-center lg:gap-16">
-        <section className="enter flex-1">
+      <main className="mx-auto grid min-h-dvh max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:py-12">
+        <section className="enter lg:self-end">
           <div className="mb-6 flex items-center gap-3">
             <span className="size-12">
               <Logo />
@@ -78,13 +78,13 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
               {t.brand.after}
             </span>
           </div>
-          <h1 className="font-display text-[52px] leading-[0.98] rtl:text-[44px] rtl:leading-[1.25] sm:text-[72px] sm:rtl:text-[60px]">
+          <h1 className="font-display text-[44px] leading-[0.98] rtl:text-[36px] rtl:leading-[1.25] sm:text-[72px] sm:rtl:text-[60px]">
             {t.hero.before}
             <em className="text-accent">{t.hero.em}</em>
             {t.hero.after}
           </h1>
-          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-ink-2">{t.intro}</p>
-          <ul className="mt-6 space-y-2 text-[14px] text-ink-2">
+          <p className="mt-4 max-w-md text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{t.intro}</p>
+          <ul className="mt-6 hidden space-y-2 text-[14px] text-ink-2 lg:block">
             <li className="flex items-center gap-2.5">
               <span className="size-2.5 rounded-full bg-bulk" /> {t.bullets[0]}
             </li>
@@ -95,7 +95,11 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
               <span className="size-2.5 rounded-full bg-people" /> {t.bullets[2]}
             </li>
           </ul>
-          <p className="mt-8 flex max-w-md items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 text-[13.5px] text-ink-2 shadow-card">
+        </section>
+
+        {/* after the sign-in card on small screens, so the buttons come first */}
+        <section className="enter max-lg:order-1 lg:col-start-1 lg:self-start">
+          <p className="flex max-w-md items-start gap-2.5 rounded-2xl border border-line bg-surface p-3.5 text-[13.5px] text-ink-2 shadow-card">
             <Lock size={16} className="mt-0.5 shrink-0 text-accent" />
             <span>
               <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}{' '}
@@ -106,7 +110,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
           </p>
         </section>
 
-        <section className="enter w-full lg:w-[440px]" style={{ animationDelay: '80ms' }}>
+        <section className="enter w-full lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" style={{ animationDelay: '80ms' }}>
           <div className="glass rounded-[28px] border border-line p-5 sm:p-6">
             {progress ? (
               <div aria-live="polite" className="py-6">
@@ -125,7 +129,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                     <Button variant="primary" className="mt-3 w-full" onClick={resume.onContinue}>
                       <LogIn size={16} /> <span className="truncate">{t.account.continueAs(resume.email)}</span>
                     </Button>
-                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
+                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 max-lg:min-h-11 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
                       <Trash2 size={13} /> {t.account.forget}
                     </button>
                   </div>
@@ -143,7 +147,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                         {p.name.charAt(0)}
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[13.5px] font-semibold">{t.providerName[p.id] ?? p.name}</span>
+                        <span className="block text-[13.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{t.providerName[p.id] ?? p.name}</span>
                       </span>
                     </button>
                   ))}
@@ -180,7 +184,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                 />
 
                 <details className="group mt-3 rounded-xl px-1 text-[13px] text-ink-2">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
+                  <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
                     <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.howMbox}
                   </summary>
                   <ol className="mt-1 list-decimal space-y-1 ps-6 pb-2">

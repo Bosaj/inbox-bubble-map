@@ -181,21 +181,21 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
   const empty = body && !body.html && !(body.text ?? '').trim()
   const actions: MailAction[] = [item.unread ? 'read' : 'unread', 'archive', 'trash', 'spam']
   return (
-    <div className="flex max-h-[92dvh] flex-col">
-      <header className="flex items-start gap-3 border-b border-line p-5">
+    <div className="flex max-h-[92dvh] flex-col max-lg:h-[92dvh]">
+      <header className="flex items-start gap-3 border-b border-line p-4 lg:p-5">
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-semibold leading-snug">
             <bdi>{body?.subject || item.subject || t.noSubject}</bdi>
           </h2>
           <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12.5px]">
             <dt className="text-ink-3">{t.from}</dt>
-            <dd className="truncate">
+            <dd className="[overflow-wrap:anywhere] lg:truncate">
               <bdi>{body?.from ?? item.from}</bdi>
             </dd>
             {body?.to && (
               <>
                 <dt className="text-ink-3">{t.to}</dt>
-                <dd className="truncate">
+                <dd className="max-lg:line-clamp-2 max-lg:[overflow-wrap:anywhere] lg:truncate">
                   <bdi>{body.to}</bdi>
                 </dd>
               </>
@@ -206,7 +206,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
         </div>
         <CloseButton label={t.close} onClick={onClose} />
       </header>
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-5 py-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-5 py-2.5 max-lg:px-3 max-lg:py-1.5">
         {actions.map((a) => {
           const Icon = ICON[a]
           return (
@@ -221,7 +221,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
           </Button>
         )}
         {mailbox.webUrl && (
-          <a href={mailbox.webUrl(emails)} target="_blank" rel="noreferrer noopener" className="ms-auto inline-flex min-h-9 items-center gap-1 px-2 text-[12.5px] font-medium text-accent hover:underline">
+          <a href={mailbox.webUrl(emails)} target="_blank" rel="noreferrer noopener" className="ms-auto inline-flex min-h-9 max-lg:min-h-11 items-center gap-1 px-2 text-[12.5px] font-medium text-accent hover:underline">
             {mailbox.kind === 'gmail' ? t.openInGmail : t.open} <ExternalLink size={12} />
           </a>
         )}
@@ -231,7 +231,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
           <ErrorLine error={error} mailbox={mailbox} onRetry={() => setNonce((n) => n + 1)} />
         </div>
       ) : null}
-      <div className="min-h-[50dvh] flex-1 overflow-hidden bg-white">
+      <div className="min-h-0 flex-1 overflow-hidden bg-white lg:min-h-[50dvh]">
         {!body && !error && (
           <p className="flex items-center justify-center gap-2 p-10 text-[13px] text-neutral-500">
             <Loader2 size={15} className="animate-spin" /> {t.loadingMail}
@@ -244,7 +244,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer"
             srcDoc={readerDocument(body, isDark())}
-            className="block h-[60dvh] w-full border-0"
+            className="block h-full w-full border-0 lg:h-[60dvh]"
           />
         )}
       </div>
@@ -374,12 +374,12 @@ export function MailSection({ sender, mailbox, onApplied }: { sender: Sender; ma
               <button type="button" onClick={() => setOpen(m)} className="press flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-start hover:bg-surface-2">
                 <span className="mt-1.5 grid size-2 shrink-0 place-items-center">{m.unread && <span className="size-2 rounded-full bg-accent" aria-label={t.unreadDot} />}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[13.5px] ${m.unread ? 'font-semibold' : ''}`} dir="auto">
-                    {m.subject || t.noSubject}
+                  <span className={`line-clamp-2 text-[13.5px] lg:line-clamp-1 ${m.unread ? 'font-semibold' : ''}`}>
+                    <bdi>{m.subject || t.noSubject}</bdi>
                   </span>
                   {m.snippet && (
-                    <span className="block truncate text-[12px] text-ink-3" dir="auto">
-                      {m.snippet}
+                    <span className="block truncate text-[12px] text-ink-3">
+                      <bdi>{m.snippet}</bdi>
                     </span>
                   )}
                 </span>
