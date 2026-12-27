@@ -80,6 +80,32 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByRole('img', { name: /Bubble map of 28 senders/ })).toBeInTheDocument(), { timeout: 4000 })
   })
 
+  it('finds senders on the map that are too small to be drawn, and says when nobody matches', async () => {
+    const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } })
+    history.replaceState(null, '', '/?auth=google')
+    const from = (i: number) => (i < 260 ? `S${i % 130} <a@big${i % 130}.example>` : 'Tiny Shop <hi@tiny.example>')
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (u.startsWith('/api/google/session')) return json({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'crowded@gmail.com', name: 'Me' })
+      if (u.includes('/profile')) return json({ emailAddress: 'crowded@gmail.com', messagesTotal: 261, historyId: '1' })
+      if (u.includes('/messages?')) return json({ messages: Array.from({ length: 261 }, (_, i) => ({ id: `m${i}` })) })
+      if (u.includes('/messages/')) {
+        const id = u.split('/messages/')[1]!.split('?')[0]!
+        return json({ id, internalDate: '1700000000000', payload: { headers: [{ name: 'From', value: from(Number(id.slice(1))) }] } })
+      }
+      return json({})
+    })
+    render(<App />)
+    await screen.findAllByText(/Showing the 120 biggest of 131 senders/, undefined, { timeout: 15_000 })
+    const drawn = () => document.querySelectorAll('[data-bubble]').length
+    expect(drawn()).toBe(120)
+    const box = screen.getByLabelText('Search senders')
+    await userEvent.type(box, 'tiny')
+    await waitFor(() => expect(drawn()).toBe(121))
+    await userEvent.clear(box)
+    await userEvent.type(box, 'nobody here')
+    expect(screen.getByText('No sender matches “nobody here”.')).toBeInTheDocument()
+  }, 20_000)
+
   it('switches to Arabic (right to left) and French', async () => {
     render(<App />)
     await userEvent.click(screen.getByRole('radio', { name: 'العربية' }))

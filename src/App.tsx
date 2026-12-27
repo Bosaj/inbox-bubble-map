@@ -78,6 +78,9 @@ function download(name: string, data: string | Blob, type = 'text/plain;charset=
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
+/** Senders below the size limit that a search may add to the map. */
+const SEARCH_EXTRA = 60
+
 export default function App() {
   const [theme, cycleTheme] = useTheme()
   const [lang, setLang] = useLang()
@@ -754,12 +757,16 @@ export default function App() {
   const filtered = useMemo(() => all.filter((s) => cats.has(s.category) && !cleaned.has(s.key) && passes(s, filters, refTime)), [all, cats, cleaned, filters, refTime])
   const gmailTabs = useMemo(() => [...new Set(all.map((s) => s.gmailCategory).filter((x): x is string => Boolean(x)))].sort(), [all])
   const stats = useMemo(() => insights(all.filter((s) => !cleaned.has(s.key)), cleanup), [all, cleaned, cleanup])
-  const shown = useMemo(() => filtered.slice(0, topN), [filtered, topN])
   const q = query.trim().toLowerCase()
   const matches = useMemo(
     () => (q ? new Set(filtered.filter((s) => s.label.toLowerCase().includes(q) || s.domain.includes(q) || s.emails.some((e) => e.includes(q))).map((s) => s.key)) : null),
     [filtered, q],
   )
+  /** The biggest senders, plus smaller ones the search finds: a match must never be missing from the map. */
+  const shown = useMemo(() => {
+    const top = filtered.slice(0, topN)
+    return matches && q.length > 1 ? [...top, ...filtered.slice(topN).filter((s) => matches.has(s.key)).slice(0, SEARCH_EXTRA)] : top
+  }, [filtered, topN, matches, q])
   const candidates = useMemo(() => [...filtered].filter((s) => s.category !== 'people').sort((a, b) => cleanupScore(b) - cleanupScore(a)).filter((s) => cleanupScore(s) > 0.5).slice(0, 12), [filtered])
   const cleanupList = useMemo(() => all.filter((s) => cleanup.has(s.key)), [all, cleanup])
   const selectedSender = selected ? all.find((s) => s.key === selected) ?? null : null
@@ -895,7 +902,7 @@ export default function App() {
     </div>
   )
   const filterCount = activeFilterCount(filters) + (compact ? Number(range !== null) + Number(cats.size < CATEGORIES.length) : 0)
-  const partial = view === 'map' && filtered.length > shown.length ? t.showing(num(shown.length), num(filtered.length)) : ''
+  const partial = view === 'map' && !q && filtered.length > topN ? t.showing(num(topN), num(filtered.length)) : ''
   const statItems = [
     [t.stats.messages, num(summary.messages)],
     [t.stats.senders, num(summary.senders)],
@@ -1201,9 +1208,14 @@ export default function App() {
               <SenderTable senders={tableRows} selected={selected} onSelect={select} cleanup={cleanup} />
             </div>
           )}
-          {!compact && view === 'map' && filtered.length > shown.length && (
+          {matches?.size === 0 && (
+            <p role="status" className="pointer-events-none absolute inset-x-0 top-1/4 z-10 mx-auto w-fit max-w-[calc(100%-32px)] rounded-2xl border border-line bg-surface-solid px-4 py-2.5 text-center text-[14px] font-medium [overflow-wrap:anywhere] shadow-card">
+              {t.noMatch(query.trim())}
+            </p>
+          )}
+          {!compact && view === 'map' && !q && filtered.length > topN && (
             <p className="pointer-events-none absolute end-3 top-3 rounded-lg bg-surface/85 px-2.5 py-1.5 text-[12px] text-ink-3 backdrop-blur">
-              {t.showing(num(shown.length), num(filtered.length))}
+              {t.showing(num(topN), num(filtered.length))}
             </p>
           )}
         </main>
