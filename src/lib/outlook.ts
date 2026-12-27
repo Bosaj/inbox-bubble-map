@@ -1,10 +1,11 @@
 import { metaFromHeaders, type MessageMeta } from './headers'
 import type { FetchProgress } from './gmail'
-import { AuthExpired, BULK_CAP, chunk, type MailAction, type Mailbox } from './mailbox'
+import { AuthExpired, BULK_CAP, chunk, MailError, type MailAction, type Mailbox } from './mailbox'
 
 /**
  * Outlook / Hotmail / Microsoft 365, entirely in the browser.
- * - MSAL popup sign-in, loaded only when the user clicks.
+ * - MSAL popup sign-in, loaded only when the user picks Outlook. When no popup
+ *   can be used, the same sign-in continues in this window.
  * - Delegated scope Mail.ReadWrite: headers build the map, a body is read only
  *   when the user opens a message, and mail moves only after a confirmation.
  * Needs VITE_MS_CLIENT_ID (an Entra ID "Single-page application" registration
@@ -24,6 +25,16 @@ export interface OutlookSession {
   name?: string
 }
 
+/**
+ * How long the popup may take. MSAL allows one minute, which a password, a code from a phone
+ * and the consent page easily exceed. It cannot see a popup being closed or lost, only silence.
+ */
+const POPUP_WAIT_MS = 180_000
+/** Set while this window is away at Microsoft's sign-in page. */
+const AWAY_KEY = 'ibm:ms-redirect'
+/** MSAL's lock against two sign-ins at once; a lost popup leaves it behind. */
+const MSAL_LOCK = 'msal.interaction.status'
+
 type Pca = Awaited<ReturnType<typeof import('@azure/msal-browser').createStandardPublicClientApplication>>
 let pcaPromise: Promise<Pca> | null = null
 
@@ -33,6 +44,7 @@ function getPca(clientId: string): Promise<Pca> {
     createStandardPublicClientApplication({
       auth: { clientId, authority: 'https://login.microsoftonline.com/common', redirectUri: `${location.origin}/redirect.html` },
       cache: { cacheLocation: 'localStorage' },
+      system: { popupBridgeTimeout: POPUP_WAIT_MS },
     }),
   )
   return pcaPromise
@@ -62,14 +74,86 @@ export async function resumeOutlook(clientId: string): Promise<OutlookSession | 
   }
 }
 
-/** Sign in with a popup (or silently when MSAL still has a session). */
-export async function requestOutlookToken(clientId: string): Promise<OutlookSession> {
-  const resumed = await resumeOutlook(clientId)
-  if (resumed) return resumed
-  const pca = await getPca(clientId)
-  const result = await pca.loginPopup({ scopes: MS_SCOPES, prompt: 'select_account' })
-  if (!result.account) throw new AuthExpired()
-  return sessionFor(pca, result.account, result.accessToken)
+/** Load MSAL before the sign-in button is pressed: browsers block a popup that opens too long after the click. */
+export function prepareOutlook(clientId: string): void {
+  getPca(clientId).catch(() => {
+    pcaPromise = null // try again on the click
+  })
+}
+
+/** MSAL's errors carry codes and links for developers; people get one of our own messages. */
+function signInError(err: unknown): MailError {
+  if (err instanceof MailError) return err
+  const code = (err as { errorCode?: string })?.errorCode
+  return new MailError(code === 'user_cancelled' || code === 'access_denied' ? 'msCancelled' : 'msFailed')
+}
+
+/** The popup was blocked, or nothing came back from it. */
+const POPUP_LOST = new Set(['popup_window_error', 'empty_window_error', 'timed_out', 'block_nested_popups'])
+
+/**
+ * Sign in with a popup (or silently when MSAL still has a session).
+ * Without a usable popup it goes on in this window; the promise then never settles, because the page is left.
+ */
+export async function requestOutlookToken(clientId: string, signal?: AbortSignal): Promise<OutlookSession> {
+  let pca: Pca
+  try {
+    pca = await getPca(clientId)
+  } catch (err) {
+    pcaPromise = null
+    throw signInError(err)
+  }
+  if (pca.getAllAccounts().length) {
+    const resumed = await resumeOutlook(clientId)
+    if (resumed) return resumed
+  }
+  try {
+    const result = await pca.loginPopup({ scopes: MS_SCOPES, prompt: 'select_account', overrideInteractionInProgress: true })
+    return sessionFor(pca, result.account, result.accessToken)
+  } catch (err) {
+    if (!signal?.aborted && POPUP_LOST.has((err as { errorCode?: string })?.errorCode ?? '')) return redirectToMicrosoft(clientId)
+    throw signInError(err)
+  }
+}
+
+/** Sign in on Microsoft's page in this window; finishOutlookRedirect() picks it up on the way back. */
+export async function redirectToMicrosoft(clientId: string, email?: string): Promise<never> {
+  try {
+    const pca = await getPca(clientId)
+    sessionStorage.removeItem(MSAL_LOCK)
+    sessionStorage.setItem(AWAY_KEY, '1')
+    await pca.loginRedirect({ scopes: MS_SCOPES, ...(email ? { loginHint: email } : { prompt: 'select_account' }) })
+  } catch {
+    try {
+      sessionStorage.removeItem(AWAY_KEY)
+    } catch {
+      // no session storage: neither way can work here
+    }
+    throw new MailError('msBlocked')
+  }
+  return new Promise<never>(() => {})
+}
+
+/** True on the page load that follows redirectToMicrosoft(). */
+export function backFromMicrosoft(): boolean {
+  try {
+    return sessionStorage.getItem(AWAY_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+/** The session after redirectToMicrosoft(), or null when the person came back without signing in. */
+export async function finishOutlookRedirect(clientId: string): Promise<OutlookSession | null> {
+  try {
+    const pca = await getPca(clientId)
+    const result = await pca.handleRedirectPromise()
+    return result ? sessionFor(pca, result.account, result.accessToken) : null
+  } catch (err) {
+    throw signInError(err)
+  } finally {
+    sessionStorage.removeItem(AWAY_KEY)
+  }
 }
 
 /** Forget the Microsoft session in this browser (MSAL cache). */

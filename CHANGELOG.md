@@ -17,6 +17,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - A logo source that timed out was remembered as "no logo" for a week. Now it is asked again.
 - On phones and tablets the Filters, Display and Select menus were cut off and part of the toolbar was off-screen. See *Changed*.
 - A sender opened from a scrolled list started halfway down.
+- Microsoft sign-in failed with a raw `timed_out` code when its popup was blocked, lost or took longer than a minute. It now continues in the same window, a button offers that at any time, and the popup has three minutes.
+- Microsoft's sign-in library loads before the button is pressed, so browsers no longer treat its popup as unrequested.
+- Error messages never show raw codes or developer text.
 - After Google sign-in the start page stayed on screen, without any progress, until the first messages were read (7.8 s measured on a first visit). An opening screen now shows until the map appears.
 - The first map waits for 100 messages instead of 200, reading starts before the full list is known, and the first 150 reads are no longer held back to 30 per second.
 - People who had signed in before could be asked to choose their Google account twice.

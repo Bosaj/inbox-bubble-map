@@ -24,13 +24,15 @@ interface Props {
   onImap: (form: ImapForm) => void
   onGoogle?: (limit: number) => void
   onMicrosoft?: (limit: number) => void | Promise<void>
+  /** Set while the Microsoft popup is open: do the sign-in in this window instead. */
+  onMicrosoftHere?: () => void
   busy: boolean
   error: string | null
 }
 
 const LIMITS = [500, 2000, 5000]
 
-export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogle, onMicrosoft, busy, error }: Props) {
+export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogle, onMicrosoft, onMicrosoftHere, busy, error }: Props) {
   const { t, lang } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   const [email, setEmail] = useState('')
@@ -57,6 +59,8 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
 
   if (!provider) return <dialog ref={ref} onClose={onClose} />
 
+  // waiting for a popup can be called off; reading mail can't
+  const locked = busy && !onMicrosoftHere
   const oauth = provider.id === 'gmail' ? onGoogle : provider.id === 'outlook' ? onMicrosoft : undefined
   const name = t.providerName[provider.id] ?? provider.name
   const steps = t.providerSteps[provider.id]
@@ -66,7 +70,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && !busy && onClose()}
+      onClick={(e) => e.target === ref.current && !locked && onClose()}
       aria-labelledby="connect-title"
       className="m-auto w-[min(520px,calc(100vw-24px))] rounded-[28px] border border-line bg-surface-solid p-0 text-ink shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-sm"
     >
@@ -81,7 +85,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
               <p className="text-[13px] text-ink-3">{t.providerHint[provider.id]}</p>
             </div>
           </div>
-          <button type="button" aria-label={t.close} onClick={onClose} disabled={busy} className="press grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
+          <button type="button" aria-label={t.close} onClick={onClose} disabled={locked} className="press grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
             <X size={18} />
           </button>
         </div>
@@ -110,6 +114,14 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
               <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
                 <ShieldCheck size={16} /> {t.signInWith('Microsoft')}
               </Button>
+            )}
+            {onMicrosoftHere && (
+              <div role="status" className="rounded-2xl bg-accent-soft p-3 text-[13px]">
+                <p>{t.msPopup.hint}</p>
+                <button type="button" onClick={onMicrosoftHere} className="min-h-9 font-semibold text-accent underline underline-offset-2 max-lg:min-h-11">
+                  {t.msPopup.here}
+                </button>
+              </div>
             )}
             <p className="flex items-start gap-2 text-[12.5px] text-ink-3">
               <Lock size={14} className="mt-0.5 shrink-0" />

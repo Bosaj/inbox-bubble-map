@@ -1,5 +1,5 @@
 import { metaFromHeaders, type MessageMeta } from './headers'
-import { AuthExpired, BULK_CAP, chunk, pool, type MailBody, type Mailbox } from './mailbox'
+import { AuthExpired, BULK_CAP, chunk, MailError, pool, type MailBody, type Mailbox } from './mailbox'
 
 /**
  * Gmail, entirely in the browser.
@@ -47,8 +47,8 @@ export async function requestGmailToken(clientId: string, prompt?: string): Prom
     const client = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: GMAIL_SCOPE,
-      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(r.error ?? 'Access was not granted'))),
-      error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Sign-in window was closed' : e.type)),
+      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new MailError('googleFailed'))),
+      error_callback: (e) => reject(new MailError(e.type === 'popup_failed_to_open' ? 'googleBlocked' : 'googleFailed')),
     })
     client.requestAccessToken(prompt === undefined ? undefined : { prompt })
   })

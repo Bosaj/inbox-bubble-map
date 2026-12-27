@@ -34,11 +34,11 @@ export function speechLang(text: string, ui: string): string {
 
 export function errorText(err: unknown, t: Strings): string {
   if (err instanceof AuthExpired) return t.errors.expired!
-  if (err instanceof MailError) return t.errors[err.code] ?? err.message
+  if (err instanceof MailError && err.code === 'empty') return t.emptyMailbox
+  if (err instanceof MailError) return t.errors[err.code] ?? t.errors.generic!
   const code = (err as { code?: string })?.code
   if (code && code !== 'generic' && t.errors[code]) return t.errors[code]!
-  const msg = (err as Error)?.message
-  return msg && !/^(Gmail API|Microsoft Graph) \d+$/.test(msg) ? msg : t.errors.generic!
+  return t.errors.generic! // a raw message is written for developers, in English
 }
 
 const ICON: Record<MailAction, typeof Mail> = { read: MailCheck, unread: Mail, archive: Archive, trash: Trash2, spam: OctagonAlert }

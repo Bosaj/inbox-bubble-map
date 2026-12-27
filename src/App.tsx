@@ -4,7 +4,7 @@ import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type
 import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
 import { fetchViaImap, imapMailbox, type Provider } from './lib/providers'
-import { fetchOutlookMetadata, msClientId, outlookLogout, outlookMailbox, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
+import { backFromMicrosoft, fetchOutlookMetadata, finishOutlookRedirect, msClientId, outlookLogout, outlookMailbox, prepareOutlook, redirectToMicrosoft, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
 import { svgToPng } from './lib/exportImage'
 import { ConnectDialog, type ImapForm } from './components/ConnectDialog'
 import { Insights } from './components/Insights'
@@ -14,7 +14,7 @@ import { applyChanges, FIRST_BURST, fetchGmailMessages, fetchGmailMetadata, gmai
 import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
 import { accountId, deleteAccount, lastAccountId, loadAccount, saveAccount, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
-import { applyToMessages, cleanSender, demoMailbox, type MailAction, type Mailbox } from './lib/mailbox'
+import { applyToMessages, cleanSender, demoMailbox, MailError, type MailAction, type Mailbox } from './lib/mailbox'
 import type { WorkerOut } from './lib/parse.worker'
 import { ImportScreen, OpeningScreen, type Progress } from './components/ImportScreen'
 import { BubbleMap } from './components/BubbleMap'
@@ -100,8 +100,10 @@ export default function App() {
   const accountRef = useRef<{ getToken: TokenFn; throttle: Throttle; historyId?: string; limit: number; outlookToken?: TokenSource; complete?: boolean } | null>(null)
   const [googleCfg, setGoogleCfg] = useState<GoogleStatus | null>(null)
   const [resume, setResume] = useState<CachedAccount | null>(null)
-  /** On the way to the map (back from Google, or a return visit) or to Google: the start page stays hidden. */
-  const [opening, setOpening] = useState<'map' | 'google' | null>(() => {
+  const [fromMicrosoft] = useState(() => Boolean(msClientId) && backFromMicrosoft())
+  /** On the way to the map (back from a sign-in, or a return visit) or to a sign-in page: the start page stays hidden. */
+  const [opening, setOpening] = useState<'map' | 'google' | 'microsoft' | null>(() => {
+    if (fromMicrosoft) return 'map'
     const auth = new URLSearchParams(location.search).get('auth')
     if (auth) return auth === 'google' ? 'map' : null
     const last = lastAccountId()
@@ -203,7 +205,7 @@ export default function App() {
       setConnecting(true)
       try {
         const { msgs, box } = await run()
-        if (!msgs.length) throw new Error(t.emptyMailbox)
+        if (!msgs.length) throw new MailError('empty')
         load(msgs, { kind: 'live', name: label, count: msgs.length }, box)
       } catch (err) {
         setConnectError(errorText(err, t))
@@ -243,7 +245,7 @@ export default function App() {
           },
         })
         if (ctrl.signal.aborted) return
-        if (!all.length) throw new Error(t.emptyMailbox)
+        if (!all.length) throw new MailError('empty')
         if (!shown) {
           load(all, { kind: 'live', name: 'Gmail', count: all.length }, box)
           setAccount({ id: accountId('gmail', email), kind: 'gmail', email, name, mode, syncedAt: Date.now() })
@@ -348,9 +350,9 @@ export default function App() {
     setProgress(null)
   }
 
-  // Back from Google's page with the browser's Back button: this page is restored as it was left
+  // Back from a sign-in page with the browser's Back button: this page is restored as it was left
   useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => e.persisted && setOpening((o) => (o === 'google' ? null : o))
+    const onShow = (e: PageTransitionEvent) => e.persisted && (setOpening((o) => (o === 'map' ? o : null)), setProgress(null), setConnecting(false))
     window.addEventListener('pageshow', onShow)
     return () => window.removeEventListener('pageshow', onShow)
   }, [])
@@ -372,6 +374,18 @@ export default function App() {
       if (auth !== 'google') setError(t.authErrors[auth] ?? t.errors.generic!)
     }
     void (async () => {
+      if (fromMicrosoft) {
+        try {
+          const session = await finishOutlookRedirect(msClientId!)
+          if (!active()) return
+          if (session) {
+            await openOutlook(session.email, session.name, session.getToken)
+            return
+          }
+        } catch (err) {
+          if (active()) setError(errorText(err, t))
+        }
+      }
       const last = lastAccountId()
       // probably signed in: ask for the account and its token at once instead of one after the other
       const session = auth === 'google' || last?.startsWith('gmail:') ? await googleSession() : null
@@ -526,7 +540,7 @@ export default function App() {
     async (email: string, name: string | undefined, getToken: TokenSource, limit: number, replace: boolean) => {
       const token = await getToken()
       const msgs = await fetchOutlookMetadata(token, { limit, onProgress: (p) => (replace ? setStream(Number.isFinite(limit) ? p : { done: p.done, total: 0, all: true }) : setProgress({ label: t.readingOutlook, done: p.done, total: p.total, messages: p.done })) })
-      if (!msgs.length) throw new Error(t.emptyMailbox)
+      if (!msgs.length) throw new MailError('empty')
       const id = accountId('outlook', email)
       const box = outlookMailbox(getToken)
       const complete = msgs.length < limit
@@ -571,6 +585,7 @@ export default function App() {
         await fetchOutlookInto(email, name, getToken, 2000, false)
       } catch (err) {
         setConnectError(errorText(err, t))
+        setError(errorText(err, t))
         setProgress(null)
       } finally {
         setConnecting(false)
@@ -579,21 +594,47 @@ export default function App() {
     [load, fetchOutlookInto, t],
   )
 
+  const popupRef = useRef<AbortController | null>(null)
+  const [popupOpen, setPopupOpen] = useState(false)
+  /** Stop waiting for Microsoft's popup; whatever it still sends is ignored. */
+  const leavePopup = () => {
+    popupRef.current?.abort()
+    setPopupOpen(false)
+    setConnecting(false)
+    setProgress(null)
+  }
   const onMicrosoft = msClientId
     ? async () => {
+        const ctrl = (popupRef.current = new AbortController())
         setConnectError(null)
         setConnecting(true)
+        setPopupOpen(true)
         try {
-          setProgress({ label: t.waitMicrosoft, done: 0, total: 1, messages: 0 })
-          const session = await requestOutlookToken(msClientId!)
+          const session = await requestOutlookToken(msClientId!, ctrl.signal)
+          if (ctrl.signal.aborted) return
+          setPopupOpen(false)
+          setProgress({ label: t.readingOutlook, done: 0, total: 1, messages: 0 })
           await openOutlook(session.email, session.name, session.getToken)
         } catch (err) {
+          if (ctrl.signal.aborted) return
           setConnectError(errorText(err, t))
-          setProgress(null)
-          setConnecting(false)
+          leavePopup()
         }
       }
     : undefined
+  /** Microsoft's sign-in page in this window, without a popup. */
+  const goToMicrosoft = async (email?: string) => {
+    leavePopup()
+    setConnectError(null)
+    setOpening('microsoft')
+    try {
+      await redirectToMicrosoft(msClientId!, email)
+    } catch (err) {
+      setOpening(null)
+      if (provider) setConnectError(errorText(err, t))
+      else setError(errorText(err, t))
+    }
+  }
 
   const onImap = (f: ImapForm) =>
     connect((provider && (t.providerName[provider.id] ?? provider.name)) || f.host, async () => {
@@ -742,7 +783,7 @@ export default function App() {
   if (!messages && (opening || (connecting && !provider))) {
     return (
       <I18nContext.Provider value={i18n}>
-        <OpeningScreen label={opening === 'google' ? t.opening.google : t.opening.map} progress={progress} onCancel={cancelOpening} />
+        <OpeningScreen label={t.opening[opening ?? 'map']} progress={progress} onCancel={cancelOpening} />
       </I18nContext.Provider>
     )
   }
@@ -758,7 +799,7 @@ export default function App() {
               ? {
                   email: resume.email,
                   count: resume.messages.length,
-                  onContinue: () => (resume.kind === 'outlook' ? onMicrosoft?.() : googleCfg?.configured ? goToGoogle(resume.email) : onGoogle?.(resume.limit, resume.email)),
+                  onContinue: () => (resume.kind === 'outlook' ? msClientId && void goToMicrosoft(resume.email) : googleCfg?.configured ? goToGoogle(resume.email) : onGoogle?.(resume.limit, resume.email)),
                   onForget: async () => {
                     await deleteAccount(resume.id)
                     setResume(null)
@@ -769,6 +810,7 @@ export default function App() {
           onProvider={(p) => {
             setConnectError(null)
             setProvider(p)
+            if (p.id === 'outlook' && msClientId) prepareOutlook(msClientId)
           }}
           progress={connecting ? null : progress}
           error={error === 'noSenders' ? t.noSenders : error}
@@ -776,10 +818,14 @@ export default function App() {
         <ConnectDialog
           staySignedIn={Boolean(googleCfg?.configured)}
           provider={provider}
-          onClose={() => !connecting && setProvider(null)}
+          onClose={() => {
+            if (popupOpen) leavePopup()
+            if (popupOpen || !connecting) setProvider(null)
+          }}
           onImap={onImap}
           onGoogle={onGoogle}
           onMicrosoft={onMicrosoft}
+          onMicrosoftHere={popupOpen ? () => void goToMicrosoft() : undefined}
           busy={connecting}
           error={connectError ?? (connecting && progress ? `${progress.label} ${progress.messages ? t.soFar(num(progress.messages)) : ''}` : null)}
         />
