@@ -3,6 +3,35 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- **IMAP actions could reach other senders' mail.** IMAP servers match `FROM` as a substring, so cleaning up `an@example.com` also moved mail from `dan@example.com`. The relay now checks the exact address before listing or moving a message.
+- **Cleaned-up Outlook senders came back.** Microsoft Graph lists the whole mailbox, Deleted Items included. Deleted, junk, sent, draft and outbox mail no longer counts on the map, in the sender's list or in bulk actions.
+- Actions that the provider refused or only partly applied were reported as complete. IMAP refusals now count as not done, throttled requests inside an Outlook batch are retried, and a partial result shows an error and keeps the bubble.
+- Outlook lost its sign-in once Microsoft's refresh token expired: `redirect.html` could not load in the hidden frame used for silent renewal. It now has its own headers and is never served from the service-worker cache.
+- A fully loaded Outlook mailbox was read twice on every visit. Microsoft's `Retry-After` is now waited out in full.
+- Unsubscribe used the oldest link found; it now uses the newest one, and one-click only when that same link supports it. A malformed `mailto:` link no longer breaks the sender panel.
+- Google Takeout imports leave out sent mail, drafts, chats, spam and trash, and decode label lists written in other languages. IMAP maps leave out your own address.
+- Google sign-in answers with a clear error when Google can't be reached, instead of a server error.
+- The map's ring labels, "You" and the page title follow the chosen language.
+- The connect dialog said the token "stays in this tab"; it stays in the browser.
+
+### Security
+- Scripts no longer run inline: the CSP drops `'unsafe-inline'` for scripts and adds `frame-ancestors 'none'`.
+- The relay's private-address check covers every IPv6 form that embeds an IPv4 address, documentation ranges, and anything outside global unicast.
+- Google's refresh token is revoked in the request body, not in a URL.
+- CSV exports neutralise sender names that a spreadsheet would run as a formula.
+- Rate-limit counters no longer grow without bound.
+- Updated vulnerable dependencies (Vite, undici, parse5, ip-address and others).
+
+### Added
+- Privacy policy in English, French and Arabic (`/privacy.html`), linked from the start screen.
+- Link previews (Open Graph image and tags), canonical URL, `robots.txt` and `sitemap.xml`.
+- Senders in the table can be opened with the keyboard.
+- The Gmail dialog explains what to do when Google blocks the sign-in.
+
+### Changed
+- `package.json` and the README badge now name the proprietary license that `LICENSE` already states.
+- The repository checks test real facts (one version, one license, working links, documented environment variables) instead of only that files exist.
 
 ## [0.10.1] - 2026-10-17
 ### Fixed
@@ -95,7 +124,14 @@ First working release: roadmap milestones v0.1–v0.3.
 ### Added
 - Initial repository scaffold: README (with architecture, roadmap and an LLM-handoff section), LICENSE, .gitignore, CONTRIBUTING, issue/PR templates, and wiki pages.
 
-[Unreleased]: https://github.com/Bosaj/inbox-bubble-map/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Bosaj/inbox-bubble-map/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.10.1
+[0.10.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.10.0
+[0.9.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.9.0
+[0.8.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.8.0
+[0.7.2]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.2
+[0.7.1]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.1
+[0.7.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.6.0
 [0.4.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Bosaj/inbox-bubble-map/releases/tag/v0.3.0

@@ -3,9 +3,9 @@
   "private": true,
   "version": "0.10.1",
   "type": "module",
-  "description": "See your inbox as a bubble map of senders, then clean up. Runs entirely in the browser.",
+  "description": "See your inbox as a bubble map of senders, then read, unsubscribe, archive or trash. Gmail, Outlook and IMAP.",
   "author": "Oussama EL HADJI",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
