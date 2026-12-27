@@ -33,7 +33,7 @@ export function Popover({ children, onClose, width = 'w-80' }: { children: React
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div role="dialog" className={`glass enter absolute end-0 top-12 z-40 ${width} rounded-[22px] border border-line p-4`}>
+      <div role="dialog" className={`enter absolute end-0 top-12 z-40 ${width} rounded-[22px] border border-line bg-surface-solid p-4 shadow-pop`}>
         {children}
       </div>
     </>
