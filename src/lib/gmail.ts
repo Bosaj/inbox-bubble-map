@@ -213,10 +213,10 @@ export async function fetchGmailMessages(token: string | TokenFn, ids: string[],
   let lastError: unknown = null
   const qs = HEADERS.map((h) => `metadataHeaders=${encodeURIComponent(h)}`).join('&')
   let flushed = false
-  /** First chunk after 200 messages (the map appears), then at most every `chunkEvery` ms. */
+  /** First chunk after 100 messages (the map appears), then at most every `chunkEvery` ms. */
   const flush = (final = false) => {
     if (!onChunk || !pending.length) return
-    if (!final && (flushed ? Date.now() - lastChunk < chunkEvery : pending.length < 200)) return
+    if (!final && (flushed ? Date.now() - lastChunk < chunkEvery : pending.length < 100)) return
     flushed = true
     onChunk(pending, { done, total: ids.length })
     pending = []
@@ -248,7 +248,7 @@ export async function fetchGmailMessages(token: string | TokenFn, ids: string[],
 }
 
 /** Ids of the newest `limit` received messages. */
-export async function listGmailIds(token: string | TokenFn, limit: number, { throttle, signal, fetchImpl = fetch, query = RECEIVED }: { throttle?: Throttle; signal?: AbortSignal; fetchImpl?: Fetch; query?: string } = {}): Promise<string[]> {
+export async function listGmailIds(token: string | TokenFn, limit: number, { throttle, signal, fetchImpl = fetch, query = RECEIVED, onPage }: { throttle?: Throttle; signal?: AbortSignal; fetchImpl?: Fetch; query?: string; onPage?: (idsSoFar: string[]) => void } = {}): Promise<string[]> {
   const tok = asTokenFn(token)
   const ids: string[] = []
   let pageToken: string | undefined
@@ -259,20 +259,44 @@ export async function listGmailIds(token: string | TokenFn, limit: number, { thr
     if (pageToken) url.searchParams.set('pageToken', pageToken)
     const page = await call<{ messages?: { id: string }[]; nextPageToken?: string }>(url.toString(), await tok(), fetchImpl, {}, throttle)
     for (const m of page.messages ?? []) ids.push(m.id)
+    onPage?.(ids)
     pageToken = page.nextPageToken
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
   } while (pageToken && ids.length < limit)
   return ids
 }
 
-/** Fetch metadata for the newest `limit` received messages, skipping ids already known. */
+/** How many reads may go out at once before the steady rate applies: enough for the first map. */
+export const FIRST_BURST = 150
+
+/**
+ * Fetch metadata for the newest `limit` received messages, skipping ids already known.
+ * Reading starts with the first page of ids, while the rest is still being listed.
+ */
 export async function fetchGmailMetadata(
   token: string | TokenFn,
   { limit = 2000, perSecond = 30, skip, query, ...opts }: StreamOpts & { limit?: number; perSecond?: number; skip?: Set<string>; query?: string } = {},
 ): Promise<MessageMeta[]> {
   const throttle = opts.throttle ?? new Throttle(perSecond)
-  const ids = await listGmailIds(token, limit, { throttle, signal: opts.signal, fetchImpl: opts.fetchImpl, query })
-  return fetchGmailMessages(token, skip ? ids.filter((id) => !skip.has(id)) : ids, { ...opts, throttle })
+  const wanted = (ids: string[]) => (skip ? ids.filter((id) => !skip.has(id)) : ids)
+  let listed: string[] = []
+  let gotPage = () => {}
+  const firstPage = new Promise<void>((resolve) => (gotPage = resolve))
+  const listing = listGmailIds(token, limit, { throttle, signal: opts.signal, fetchImpl: opts.fetchImpl, query, onPage: (ids) => ((listed = [...ids]), gotPage()) })
+  listing.catch(() => undefined) // reported by the awaits below
+  await Promise.race([firstPage, listing])
+  const head = wanted(listed)
+  // one running count over both parts
+  const part = (before: number): StreamOpts => ({
+    concurrency: 24,
+    ...opts,
+    throttle,
+    onProgress: (p) => opts.onProgress?.({ done: before + p.done, total: Math.max(before + p.total, wanted(listed).length) }),
+    onChunk: opts.onChunk && ((msgs, p) => opts.onChunk!(msgs, { done: before + p.done, total: Math.max(before + p.total, wanted(listed).length) })),
+  })
+  const newest = await fetchGmailMessages(token, head, part(0))
+  const rest = wanted(await listing).slice(head.length)
+  return rest.length ? [...newest, ...(await fetchGmailMessages(token, rest, part(head.length)))] : newest
 }
 
 /** Mailbox address, size and the current history checkpoint. */

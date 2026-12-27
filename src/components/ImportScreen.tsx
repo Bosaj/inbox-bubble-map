@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, FileUp, Lock, LogIn, Sparkles, Trash2 } from 'lucide-react'
 import { PROVIDERS, type Provider } from '../lib/providers'
 import { Button, num } from './ui'
@@ -39,6 +39,36 @@ function Logo() {
       </g>
       <circle cx="33" cy="33" r="4.5" fill="var(--ink)" />
     </svg>
+  )
+}
+
+/** Shown between a sign-in (or a return visit) and the map, so the start page never flashes in between. */
+export function OpeningScreen({ label, progress, onCancel }: { label: string; progress: Progress | null; onCancel?: () => void }) {
+  const { t } = useI18n()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 10_000)
+    return () => clearTimeout(id)
+  }, [])
+  const share = progress?.messages ? Math.min(100, (progress.done / Math.max(1, progress.total)) * 100) : null
+  return (
+    <main className="aurora grid min-h-dvh place-content-center justify-items-center gap-5 px-6 text-center">
+      <span className="size-20 animate-pulse">
+        <Logo />
+      </span>
+      <div role="status" aria-live="polite">
+        <h1 className="font-display text-[30px] leading-tight rtl:text-[26px]">{label}</h1>
+        <p className="mt-1.5 text-[14px] text-ink-2">{progress?.label ?? t.opening.wait}</p>
+      </div>
+      <div className="h-1.5 w-56 overflow-hidden rounded-full bg-surface-2">
+        <div className={`h-full rounded-full bg-accent ${share === null ? 'w-1/3 animate-pulse' : 'transition-[width] duration-200'}`} style={share === null ? undefined : { width: `${Math.max(4, share)}%` }} />
+      </div>
+      {slow && onCancel && (
+        <Button variant="ghost" onClick={onCancel} className="enter border border-line">
+          {t.opening.back}
+        </Button>
+      )}
+    </main>
   )
 }
 
@@ -141,7 +171,7 @@ export function ImportScreen({ resume, onFiles, onDemo, onProvider, progress, er
                       key={p.id}
                       type="button"
                       onClick={() => onProvider(p)}
-                      className="press flex min-h-12 items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-3 text-start hover:border-ink-3"
+                      className="press flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-2.5 text-start hover:border-ink-3"
                     >
                       <span className="grid size-8 shrink-0 place-items-center rounded-xl text-[13px] font-bold text-white" style={{ background: p.color }}>
                         {p.name.charAt(0)}

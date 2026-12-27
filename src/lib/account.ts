@@ -29,10 +29,31 @@ export function startGoogleLogin(hint?: string) {
   location.assign(`${BASE}/login${hint ? `?hint=${encodeURIComponent(hint)}` : ''}`)
 }
 
+interface AccessToken {
+  accessToken: string
+  expiresAt: number
+}
+
+export interface GoogleSession extends AccessToken {
+  email: string
+  name: string | null
+}
+
+/** Who is signed in and a first access token, in one request. Null when nobody is. */
+export async function googleSession(f: typeof fetch = fetch): Promise<GoogleSession | null> {
+  try {
+    const res = await f(`${BASE}/session`, { method: 'POST', credentials: 'same-origin' })
+    const data = res.ok ? ((await res.json()) as GoogleSession) : null
+    return data?.accessToken && data.email ? data : null
+  } catch {
+    return null
+  }
+}
+
 /** Token source with an in-memory cache; the server refreshes behind the scenes. */
-export function serverTokenSource(f: typeof fetch = fetch): (force?: boolean) => Promise<string> {
-  let token: string | null = null
-  let exp = 0
+export function serverTokenSource(f: typeof fetch = fetch, first?: AccessToken): (force?: boolean) => Promise<string> {
+  let token: string | null = first?.accessToken ?? null
+  let exp = first?.expiresAt ?? 0
   let pending: Promise<string> | null = null
   return async (force = false) => {
     if (!force && token && exp - Date.now() > 60_000) return token
@@ -41,7 +62,7 @@ export function serverTokenSource(f: typeof fetch = fetch): (force?: boolean) =>
         const res = await f(`${BASE}/session`, { method: 'POST', credentials: 'same-origin' })
         if (res.status === 401) throw new AuthExpired()
         if (!res.ok) throw new Error(`Session ${res.status}`)
-        const data = (await res.json()) as { accessToken: string; expiresAt: number }
+        const data = (await res.json()) as AccessToken
         token = data.accessToken
         exp = data.expiresAt
         return token

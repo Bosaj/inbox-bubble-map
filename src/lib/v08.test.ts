@@ -4,6 +4,7 @@ import { seal, unseal, SESSION_COOKIE, OAUTH_COOKIE } from '../../api/_lib/sessi
 import { callbackHandler, loginHandler, sessionHandler, type GoogleEnv } from '../../api/_lib/google'
 import { applyChanges, foldHistory } from './gmail'
 import { accountId, deleteAccount, loadAccount, saveAccount } from './store'
+import { googleSession, serverTokenSource } from './account'
 import type { MessageMeta } from './headers'
 
 const env: GoogleEnv = { clientId: 'cid.apps.googleusercontent.com', clientSecret: 'shh', secret: 'test-secret' }
@@ -92,6 +93,30 @@ describe('Google sign-in (code flow + PKCE)', () => {
     expect(out.status).toBe(200)
     expect(revokedToken).toBe('rt')
     expect(out.headers.getSetCookie()[0]).toMatch(/Max-Age=0/)
+  })
+})
+
+describe('getting to the map quickly after Google', () => {
+  it('asks for consent without a second account choice once the account is known', () => {
+    const prompt = (q: string) => new URL(loginHandler(new Request(`${ORIGIN}/api/google/login${q}`), env).headers.get('location')!).searchParams.get('prompt')
+    expect(prompt('')).toBe('select_account')
+    expect(prompt('?consent=1&hint=me%40gmail.com')).toBe('consent')
+    expect(prompt('?consent=1')).toBe('consent select_account')
+    expect(prompt('?consent=1&hint=nonsense')).toBe('consent select_account')
+  })
+
+  it('learns who is signed in and gets the token in one request', async () => {
+    let calls = 0
+    const f = (async () => {
+      calls++
+      return new Response(JSON.stringify({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'me@gmail.com', name: null }))
+    }) as unknown as typeof fetch
+    const session = (await googleSession(f))!
+    expect(session.email).toBe('me@gmail.com')
+    expect(await serverTokenSource(f, session)()).toBe('at')
+    expect(calls).toBe(1)
+    expect(await googleSession((async () => new Response('{}', { status: 401 })) as unknown as typeof fetch)).toBeNull()
+    expect(await googleSession((async () => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).toBeNull()
   })
 })
 

@@ -67,10 +67,13 @@ export function loginHandler(request: Request, env = googleEnv()): Response {
   auth.searchParams.set('scope', GOOGLE_SCOPES.join(' '))
   auth.searchParams.set('access_type', 'offline')
   auth.searchParams.set('include_granted_scopes', 'true')
-  // consent is needed to (re)issue a refresh token; select_account lets people switch accounts
-  auth.searchParams.set('prompt', url.searchParams.get('consent') === '1' ? 'consent select_account' : 'select_account')
-  const hint = url.searchParams.get('hint')
-  if (hint && /^[^@\s]+@[^@\s]+$/.test(hint) && hint.length < 255) auth.searchParams.set('login_hint', hint)
+  const rawHint = url.searchParams.get('hint')
+  const hint = rawHint && /^[^@\s]+@[^@\s]+$/.test(rawHint) && rawHint.length < 255 ? rawHint : null
+  if (hint) auth.searchParams.set('login_hint', hint)
+  // select_account lets people switch accounts. Consent is needed to (re)issue a refresh token:
+  // on that second trip the account is already chosen, so Google must not ask for it again.
+  const consent = url.searchParams.get('consent') === '1'
+  auth.searchParams.set('prompt', !consent ? 'select_account' : hint ? 'consent' : 'consent select_account')
   auth.searchParams.set('state', state)
   auth.searchParams.set('code_challenge', challenge)
   auth.searchParams.set('code_challenge_method', 'S256')

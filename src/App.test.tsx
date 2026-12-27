@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { saveAccount } from './lib/store'
 import { demoMessages } from './lib/demo'
@@ -8,6 +8,11 @@ import { demoMessages } from './lib/demo'
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.dir = 'ltr'
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  history.replaceState(null, '', '/')
 })
 
 async function openDemo() {
@@ -85,6 +90,39 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: /Explorer une boîte de démonstration/ }))
     expect(screen.getByRole('img', { name: /Carte de 29 expéditeurs/ })).toBeInTheDocument()
     expect(localStorage.getItem('ibm:lang')).toBe('fr')
+  })
+
+  it('goes from Google straight to the map, never showing the start page', async () => {
+    history.replaceState(null, '', '/?auth=google')
+    const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } })
+    let release = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    vi.stubGlobal('fetch', async (u: string) => {
+      if (u.startsWith('/api/google/session')) return json({ accessToken: 'at', expiresAt: Date.now() + 3_600_000, email: 'me@gmail.com', name: 'Me' })
+      if (u.includes('/profile')) return json({ emailAddress: 'me@gmail.com', messagesTotal: 3, historyId: '1' })
+      if (u.includes('/messages?')) return json({ messages: ['a', 'b', 'c'].map((id) => ({ id })) })
+      if (u.includes('/messages/')) {
+        await gate
+        return json({ id: u.split('/messages/')[1]!.split('?')[0], internalDate: '1700000000000', payload: { headers: [{ name: 'From', value: 'Shop <news@shop.example>' }] } })
+      }
+      return json({})
+    })
+    render(<App />)
+    const startPage = () => screen.queryByText('Connect your inbox')
+    expect(screen.getByRole('heading', { name: 'Opening your map…' })).toBeInTheDocument()
+    expect(startPage()).toBeNull()
+    expect(await screen.findByText('Reading headers from Gmail…')).toBeInTheDocument()
+    expect(startPage()).toBeNull()
+    release()
+    expect(await screen.findByRole('img', { name: /Bubble map of 1 sender/ })).toBeInTheDocument()
+    expect(location.search).toBe('')
+  })
+
+  it('returns to the start page with the reason when Google refuses', async () => {
+    history.replaceState(null, '', '/?auth=denied')
+    render(<App />)
+    expect(screen.getByText('Connect your inbox')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 
   it('offers to resume a cached account and can remove it from the device', async () => {

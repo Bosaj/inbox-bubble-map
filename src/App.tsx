@@ -10,13 +10,13 @@ import { ConnectDialog, type ImapForm } from './components/ConnectDialog'
 import { Insights } from './components/Insights'
 import type { MessageMeta } from './lib/headers'
 import { demoMessages } from './lib/demo'
-import { applyChanges, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
-import { googleLogout, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
+import { applyChanges, FIRST_BURST, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
+import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
 import { accountId, deleteAccount, lastAccountId, loadAccount, saveAccount, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
 import { applyToMessages, cleanSender, demoMailbox, type MailAction, type Mailbox } from './lib/mailbox'
 import type { WorkerOut } from './lib/parse.worker'
-import { ImportScreen, type Progress } from './components/ImportScreen'
+import { ImportScreen, OpeningScreen, type Progress } from './components/ImportScreen'
 import { BubbleMap } from './components/BubbleMap'
 import { CleanupIcon, SenderDetail, SenderList } from './components/SidePanel'
 import { SenderTable } from './components/SenderTable'
@@ -100,6 +100,13 @@ export default function App() {
   const accountRef = useRef<{ getToken: TokenFn; throttle: Throttle; historyId?: string; limit: number; outlookToken?: TokenSource; complete?: boolean } | null>(null)
   const [googleCfg, setGoogleCfg] = useState<GoogleStatus | null>(null)
   const [resume, setResume] = useState<CachedAccount | null>(null)
+  /** On the way to the map (back from Google, or a return visit) or to Google: the start page stays hidden. */
+  const [opening, setOpening] = useState<'map' | 'google' | null>(() => {
+    const auth = new URLSearchParams(location.search).get('auth')
+    if (auth) return auth === 'google' ? 'map' : null
+    const last = lastAccountId()
+    return last?.startsWith('gmail:') || (last?.startsWith('outlook:') && msClientId) ? 'map' : null
+  })
   const [syncing, setSyncing] = useState(false)
   const [complete, setComplete] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -294,7 +301,7 @@ export default function App() {
   const openGmail = useCallback(
     async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>) => {
       const id = accountId('gmail', email)
-      const throttle = new Throttle(30)
+      const throttle = new Throttle(30, FIRST_BURST)
       const box = gmailMailbox({ getToken, reauth, throttle })
       const cached = await loadAccount(id)
       setResume(null)
@@ -331,9 +338,33 @@ export default function App() {
     return () => clearTimeout(id)
   }, [messages, account, streaming])
 
+  const startup = useRef({ cancelled: false })
+  /** Leave the opening screen by hand when Google or the network is too slow. */
+  const cancelOpening = () => {
+    startup.current.cancelled = true
+    streamRef.current?.abort()
+    setOpening(null)
+    setConnecting(false)
+    setProgress(null)
+  }
+
+  // Back from Google's page with the browser's Back button: this page is restored as it was left
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setOpening((o) => (o === 'google' ? null : o))
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
+
+  const goToGoogle = (hint?: string) => {
+    setOpening('google')
+    startGoogleLogin(hint)
+  }
+
   /** Startup: stay signed in through the server session, or offer to resume a cached account. */
   useEffect(() => {
     let live = true
+    const run = (startup.current = { cancelled: false })
+    const active = () => live && !run.cancelled
     const params = new URLSearchParams(location.search)
     const auth = params.get('auth')
     if (auth) {
@@ -341,25 +372,27 @@ export default function App() {
       if (auth !== 'google') setError(t.authErrors[auth] ?? t.errors.generic!)
     }
     void (async () => {
-      const status = await googleStatus()
-      if (!live) return
+      const last = lastAccountId()
+      // probably signed in: ask for the account and its token at once instead of one after the other
+      const session = auth === 'google' || last?.startsWith('gmail:') ? await googleSession() : null
+      const status = session ? { configured: true, signedIn: true, email: session.email, name: session.name } : await googleStatus()
+      if (!active()) return
       setGoogleCfg(status)
       if (status.signedIn && status.email) {
         const email = status.email
-        await openGmail(email, status.name ?? undefined, serverTokenSource(), 'server', async () => startGoogleLogin(email))
+        await openGmail(email, status.name ?? undefined, serverTokenSource(fetch, session ?? undefined), 'server', async () => startGoogleLogin(email))
         return
       }
-      const last = lastAccountId()
       const cached = last ? await loadAccount(last) : null
-      if (live && cached?.kind === 'outlook' && msClientId) {
+      if (active() && cached?.kind === 'outlook' && msClientId) {
         const session = await resumeOutlook(msClientId).catch(() => null)
-        if (live && session && accountId('outlook', session.email) === cached.id) {
+        if (active() && session && accountId('outlook', session.email) === cached.id) {
           await openOutlook(session.email, session.name, session.getToken)
           return
         }
       }
-      if (live && cached) setResume(cached)
-    })()
+      if (active() && cached) setResume(cached)
+    })().finally(() => active() && setOpening(null))
     return () => {
       live = false
     }
@@ -371,7 +404,7 @@ export default function App() {
   const onGoogle = gmailClientId
     ? async (limit: number, hint?: string) => {
         if (googleCfg?.configured) {
-          startGoogleLogin(hint)
+          goToGoogle(hint)
           return
         }
         setConnectError(null)
@@ -388,7 +421,7 @@ export default function App() {
           const cached = await loadAccount(id)
           if (cached?.messages.length) await openGmail(profile.emailAddress, undefined, getToken, 'popup', reauth)
           else {
-            const throttle = new Throttle(30)
+            const throttle = new Throttle(30, FIRST_BURST)
             await fullGmailImport(profile.emailAddress, undefined, getToken, gmailMailbox({ getToken, reauth, throttle }), throttle, limit, 'popup')
           }
         } catch (err) {
@@ -480,6 +513,7 @@ export default function App() {
     syncedOnce.current = null
     backfillStarted.current = null
     setComplete(false)
+    setOpening(null)
     setAccount(null)
     setStream(null)
     setMailbox(null)
@@ -705,6 +739,14 @@ export default function App() {
       return next
     })
 
+  if (!messages && (opening || (connecting && !provider))) {
+    return (
+      <I18nContext.Provider value={i18n}>
+        <OpeningScreen label={opening === 'google' ? t.opening.google : t.opening.map} progress={progress} onCancel={cancelOpening} />
+      </I18nContext.Provider>
+    )
+  }
+
   if (!messages) {
     return (
       <I18nContext.Provider value={i18n}>
@@ -716,7 +758,7 @@ export default function App() {
               ? {
                   email: resume.email,
                   count: resume.messages.length,
-                  onContinue: () => (resume.kind === 'outlook' ? onMicrosoft?.() : googleCfg?.configured ? startGoogleLogin(resume.email) : onGoogle?.(resume.limit, resume.email)),
+                  onContinue: () => (resume.kind === 'outlook' ? onMicrosoft?.() : googleCfg?.configured ? goToGoogle(resume.email) : onGoogle?.(resume.limit, resume.email)),
                   onForget: async () => {
                     await deleteAccount(resume.id)
                     setResume(null)
