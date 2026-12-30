@@ -39,7 +39,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', chi
     ghost: 'text-ink-2 hover:bg-surface-2 hover:text-ink',
     danger: 'bg-[var(--danger)] text-white hover:brightness-110 shadow-card',
   }[variant]
-  const s = size === 'md' ? 'min-h-11 px-4 text-[14px] rounded-xl gap-2' : 'min-h-9 max-lg:min-h-11 px-3 text-[13px] rounded-lg gap-1.5'
+  const s = size === 'md' ? 'min-h-11 px-4 text-[14px] rounded-xl gap-2' : 'min-h-10 max-lg:min-h-11 px-3 text-[13px] rounded-lg gap-1.5'
   return (
     <button type="button" className={`press inline-flex items-center justify-center font-medium disabled:pointer-events-none disabled:opacity-50 ${v} ${s} ${className}`} {...rest}>
       {children}
@@ -50,7 +50,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', chi
 export function LinkButton({ href, children, variant = 'secondary', className = '' }: { href: string; children: ReactNode; variant?: 'primary' | 'secondary'; className?: string }) {
   const v = variant === 'primary' ? 'bg-accent text-accent-ink hover:bg-accent-hover' : 'bg-surface text-ink border border-line-strong hover:border-ink-3'
   return (
-    <a href={href} target="_blank" rel="noreferrer noopener" className={`press inline-flex min-h-10 max-lg:min-h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-medium ${v} ${className}`}>
+    <a href={href} target="_blank" rel="noreferrer noopener" className={`press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-medium ${v} ${className}`}>
       {children}
     </a>
   )

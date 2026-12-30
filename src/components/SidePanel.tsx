@@ -66,7 +66,7 @@ export function SenderDetail({ sender: s, inCleanup, onToggleCleanup, onCleaned,
   const oneClick = Boolean(s.oneClick && s.unsubHttp)
   return (
     <div className="enter">
-      <button type="button" onClick={onBack} className="press -ms-2 mb-3 inline-flex min-h-9 max-lg:min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+      <button type="button" onClick={onBack} className="press -ms-2 mb-3 inline-flex min-h-10 max-lg:min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
         <ArrowLeft size={15} className="rtl:rotate-180" /> {t.allSenders}
       </button>
       <div className="flex items-start gap-3">

@@ -89,3 +89,34 @@ export function computeLayout(senders: Sender[], size: number, now?: number): La
   for (const b of bubbles) extent = Math.max(extent, Math.abs(b.x) + b.r + 8, Math.abs(b.y) + b.r + 8)
   return { bubbles, rings: scale.rings, extent, centerR: scale.centerR }
 }
+
+export interface LabelBox {
+  x: number
+  y: number
+  w: number // half width
+  h: number // half height
+}
+
+/** Room between a label and the nearest bubble edge (negative: they overlap). */
+const roomAt = (box: LabelBox, dots: { x: number; y: number; r: number }[]) =>
+  dots.reduce((min, d) => Math.min(min, Math.hypot(Math.max(0, Math.abs(d.x - box.x) - box.w), Math.max(0, Math.abs(d.y - box.y) - box.h)) - d.r), Infinity)
+
+/**
+ * Where to write a ring's label so that no bubble hides it: stay at `current` while there is
+ * room, otherwise take the emptiest spot on the ring that is inside the map and clear of `taken`.
+ */
+export function labelAngle(radius: number, size: { w: number; h: number }, dots: { x: number; y: number; r: number }[], current: number, extent: number, taken: LabelBox[] = []): number {
+  const at = (a: number): LabelBox => ({ x: Math.cos(a) * radius, y: Math.sin(a) * radius, ...size })
+  const fits = (b: LabelBox) => Math.abs(b.x) + b.w <= extent && Math.abs(b.y) + b.h <= extent && taken.every((o) => Math.abs(o.x - b.x) > o.w + b.w || Math.abs(o.y - b.y) > o.h + b.h)
+  const here = fits(at(current)) ? roomAt(at(current), dots) : -Infinity
+  if (here >= 0) return current
+  let best = { a: current, room: here }
+  for (let i = 0; i < 48; i++) {
+    const a = -Math.PI / 4 + (i / 48) * Math.PI * 2
+    const box = at(a)
+    if (!fits(box)) continue
+    const room = Math.min(12, roomAt(box, dots)) // enough is enough: the first good spot next to the usual one wins
+    if (room > best.room + 0.5) best = { a, room }
+  }
+  return best.a
+}

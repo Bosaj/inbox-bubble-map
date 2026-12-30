@@ -146,7 +146,7 @@ export function FiltersMenu({ filters, onChange, tabs, onClose, extra, active, o
               type="button"
               aria-pressed={filters.lastSeenDays === d}
               onClick={() => set({ lastSeenDays: d })}
-              className={`press min-h-8 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium ${filters.lastSeenDays === d ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
+              className={`press min-h-10 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium ${filters.lastSeenDays === d ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
             >
               {d === null ? t.anyTime : t.days(d)}
             </button>
@@ -163,7 +163,7 @@ export function FiltersMenu({ filters, onChange, tabs, onClose, extra, active, o
                 type="button"
                 aria-pressed={filters.tab === tab}
                 onClick={() => set({ tab })}
-                className={`press min-h-8 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium capitalize ${filters.tab === tab ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
+                className={`press min-h-10 max-lg:min-h-11 rounded-lg border px-2.5 text-[12.5px] font-medium capitalize ${filters.tab === tab ? 'border-accent bg-accent-soft text-ink' : 'border-line text-ink-2'}`}
               >
                 {tab ?? t.allTabs}
               </button>
@@ -207,13 +207,13 @@ export function SelectMenu({ tool, onTool, onPreset, onClear, count, onClose }: 
       <p className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-3">{t.select}</p>
       <div className="grid gap-0.5">
         {presets.map((p) => (
-          <button key={p.id} type="button" onClick={() => onPreset(p.id)} className="press flex min-h-9 max-lg:min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2">
+          <button key={p.id} type="button" onClick={() => onPreset(p.id)} className="press flex min-h-10 max-lg:min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-start text-[13.5px] hover:bg-surface-2">
             {p.icon} {p.label}
           </button>
         ))}
       </div>
       {count > 0 && (
-        <button type="button" onClick={onClear} className="press mt-2 inline-flex min-h-9 max-lg:min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-accent hover:bg-surface-2">
+        <button type="button" onClick={onClear} className="press mt-2 inline-flex min-h-10 max-lg:min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-accent hover:bg-surface-2">
           <X size={14} /> {t.clearSel(count)}
         </button>
       )}
@@ -258,7 +258,7 @@ export function Legend({ colorBy }: { colorBy: ColorBy }) {
 
 export function GroupBar({ count, onCleanup, onPop, onClear, onMail }: { count: number; onCleanup: () => void; onPop: () => void; onClear: () => void; onMail?: (action: BulkAction) => void }) {
   const { t } = useI18n()
-  const item = 'press inline-flex min-h-9 max-lg:min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-medium hover:bg-surface-2'
+  const item = 'press inline-flex min-h-10 max-lg:min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-medium hover:bg-surface-2'
   return (
     <div role="toolbar" aria-label={t.selectedBar} className="enter absolute inset-x-0 z-20 mx-auto bg-surface-solid shadow-pop flex w-fit max-w-[calc(100%-24px)] items-center gap-1 max-lg:top-3 max-lg:flex-wrap max-lg:justify-center lg:bottom-16 lg:overflow-x-auto rounded-2xl border border-line p-1.5 text-[13px] [scrollbar-width:none]">
       <span className="tabular shrink-0 px-2.5 font-semibold">{t.selected(count)}</span>
@@ -282,7 +282,7 @@ export function GroupBar({ count, onCleanup, onPop, onClear, onMail }: { count: 
           <CircleCheckBig size={15} className="text-accent" /> {t.popAll}
         </button>
       )}
-      <button type="button" aria-label={t.clearSelection} onClick={onClear} className="press grid size-9 max-lg:size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-surface-2 hover:text-ink">
+      <button type="button" aria-label={t.clearSelection} onClick={onClear} className="press grid size-10 max-lg:size-11 shrink-0 place-items-center rounded-xl text-ink-3 hover:bg-surface-2 hover:text-ink">
         <X size={15} />
       </button>
     </div>

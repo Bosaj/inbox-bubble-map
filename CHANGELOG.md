@@ -3,7 +3,15 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- A screen that explains what happened, in the chosen language, when the page breaks. It used to stay blank. *Go to the start page* does not open the last account again by itself.
+- The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
+
+### Changed
+- Buttons in the desktop toolbar and panels are at least 40 pixels high.
+
 ### Fixed
+- Ring labels on the map (last 7 days, last 30 days…) were hidden behind bubbles. They now move to a free spot on their ring.
 - **IMAP actions could reach other senders' mail.** IMAP servers match `FROM` as a substring, so cleaning up `an@example.com` also moved mail from `dan@example.com`. The relay now checks the exact address before listing or moving a message.
 - **Cleaned-up Outlook senders came back.** Microsoft Graph lists the whole mailbox, Deleted Items included. Deleted, junk, sent, draft and outbox mail no longer counts on the map, in the sender's list or in bulk actions.
 - Actions that the provider refused or only partly applied were reported as complete. IMAP refusals now count as not done, throttled requests inside an Outlook batch are retried, and a partial result shows an error and keeps the bubble.

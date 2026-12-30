@@ -118,7 +118,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
             {onMicrosoftHere && (
               <div role="status" className="rounded-2xl bg-accent-soft p-3 text-[13px]">
                 <p>{t.msPopup.hint}</p>
-                <button type="button" onClick={onMicrosoftHere} className="min-h-9 font-semibold text-accent underline underline-offset-2 max-lg:min-h-11">
+                <button type="button" onClick={onMicrosoftHere} className="min-h-10 font-semibold text-accent underline underline-offset-2 max-lg:min-h-11">
                   {t.msPopup.here}
                 </button>
               </div>
@@ -131,7 +131,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
             {provider.id === 'gmail' && (
               <div className="text-[12.5px] text-ink-3">
                 <p>{t.googleBlocked}</p>
-                <button type="button" onClick={() => setAppPassword(true)} className="min-h-8 text-[13px] font-medium text-accent hover:underline max-lg:min-h-11">
+                <button type="button" onClick={() => setAppPassword(true)} className="min-h-10 text-[13px] font-medium text-accent hover:underline max-lg:min-h-11">
                   {t.useAppPassword}
                 </button>
               </div>
@@ -207,7 +207,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
               </span>
             </label>
             <details className="group" open={provider.id === 'other'}>
-              <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink">
+              <summary className="flex min-h-10 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink">
                 <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.serverFolder}
               </summary>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">

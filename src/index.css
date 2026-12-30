@@ -259,6 +259,11 @@ li {
     opacity: 0;
   }
 }
+/* a ring label glides when a bubble takes its place */
+.ring-label {
+  transition: transform 400ms ease-out;
+}
+
 .particle {
   animation: particle 520ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
   transform-box: fill-box;

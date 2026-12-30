@@ -221,7 +221,7 @@ function Reader({ mailbox, item, onClose, onApplied, emails }: { mailbox: Mailbo
           </Button>
         )}
         {mailbox.webUrl && (
-          <a href={mailbox.webUrl(emails)} target="_blank" rel="noreferrer noopener" className="ms-auto inline-flex min-h-9 max-lg:min-h-11 items-center gap-1 px-2 text-[12.5px] font-medium text-accent hover:underline">
+          <a href={mailbox.webUrl(emails)} target="_blank" rel="noreferrer noopener" className="ms-auto inline-flex min-h-10 max-lg:min-h-11 items-center gap-1 px-2 text-[12.5px] font-medium text-accent hover:underline">
             {mailbox.kind === 'gmail' ? t.openInGmail : t.open} <ExternalLink size={12} />
           </a>
         )}

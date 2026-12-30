@@ -65,7 +65,7 @@ export function AccountMenu({ account, others, busy, complete, onSync, onOlder, 
   }
   return (
     <div className="relative">
-      <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-haspopup="dialog" aria-label={t.account.menu(email)} className="press inline-flex min-h-9 max-lg:min-h-11 items-center gap-2 max-sm:gap-1 rounded-xl border border-line-strong px-1.5 pe-2 hover:border-ink-3">
+      <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-haspopup="dialog" aria-label={t.account.menu(email)} className="press inline-flex min-h-10 max-lg:min-h-11 items-center gap-2 max-sm:gap-1 rounded-xl border border-line-strong px-1.5 pe-2 hover:border-ink-3">
         <span className="relative grid size-7 place-items-center rounded-lg bg-accent text-[13px] font-bold text-accent-ink">
           {initial}
           {account.expired && <span role="img" aria-label={t.errors.expired} className="absolute -end-1 -top-1 size-3 rounded-full border-2 border-surface-solid bg-[var(--danger)]" />}
@@ -96,7 +96,7 @@ export function AccountMenu({ account, others, busy, complete, onSync, onOlder, 
           {account.expired ? (
             <div className="mt-2.5 rounded-xl bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] px-2.5 py-2 text-[12.5px]">
               <p>{t.errors.expired}</p>
-              <button type="button" className="press mt-1.5 inline-flex min-h-9 max-lg:min-h-11 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink" onClick={then(onSignIn)}>
+              <button type="button" className="press mt-1.5 inline-flex min-h-10 max-lg:min-h-11 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink" onClick={then(onSignIn)}>
                 <LogIn size={14} /> {t.signInAgain}
               </button>
             </div>

@@ -20,6 +20,12 @@ const ar = (n: number, one: string, two: string, few: string, many: string) => (
 const en = {
   lang: 'Language',
   install: 'Install app',
+  crash: {
+    title: 'Something broke on this page.',
+    body: 'Your mailbox was not changed. Reload to try again, or go back to the start page if it keeps happening.',
+    reload: 'Reload',
+    start: 'Go to the start page',
+  },
   brand: { before: 'Inbox ', em: 'Bubble', after: ' Map' },
   theme: 'Toggle theme',
   themeName: { system: 'system', light: 'light', dark: 'dark' } as Record<'system' | 'light' | 'dark', string>,
@@ -423,6 +429,12 @@ export type Strings = typeof en
 const fr: Strings = {
   lang: 'Langue',
   install: 'Installer l’app',
+  crash: {
+    title: 'Cette page a rencontré un problème.',
+    body: 'Votre boîte n’a pas été modifiée. Rechargez la page, ou revenez à l’accueil si le problème continue.',
+    reload: 'Recharger',
+    start: 'Revenir à l’accueil',
+  },
   brand: { before: 'Inbox ', em: 'Bubble', after: ' Map' },
   theme: 'Changer de thème',
   themeName: { system: 'système', light: 'clair', dark: 'sombre' },
@@ -803,6 +815,12 @@ const fr: Strings = {
 const arS: Strings = {
   lang: 'اللغة',
   install: 'ثبّت التطبيق',
+  crash: {
+    title: 'حدث خلل في هذه الصفحة.',
+    body: 'لم يتغير أي شيء في بريدك. أعد التحميل للمحاولة مجددًا، أو عُد إلى الصفحة الرئيسية إذا تكرر الخلل.',
+    reload: 'إعادة التحميل',
+    start: 'العودة إلى الصفحة الرئيسية',
+  },
   brand: { before: 'خريطة ', em: 'فقاعات', after: ' البريد' },
   theme: 'تبديل المظهر',
   themeName: { system: 'النظام', light: 'فاتح', dark: 'داكن' },
