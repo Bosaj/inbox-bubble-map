@@ -157,6 +157,7 @@ const en = {
       'The app reads a message only when you open it.',
     ],
     guide: 'How to use',
+    terms: 'Terms of use',
     projects: 'More projects',
   },
 
@@ -606,6 +607,7 @@ const fr: Strings = {
       'L’application ne lit un message que si vous l’ouvrez.',
     ],
     guide: 'Mode d’emploi',
+    terms: 'Conditions d’utilisation',
     projects: 'Autres projets',
   },
 
@@ -1033,6 +1035,7 @@ const arS: Strings = {
       'لا يقرأ التطبيق رسالة إلا عندما تفتحها.',
     ],
     guide: 'طريقة الاستخدام',
+    terms: 'شروط الاستخدام',
     projects: 'مشاريع أخرى',
   },
 

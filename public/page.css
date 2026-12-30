@@ -10,7 +10,7 @@ nav a { display: inline-flex; align-items: center; min-height: 44px; }
 a { color: var(--accent); }
 /* one language at a time, from the address (#en, #fr, #ar); English when it names none */
 main > section { display: none; }
-main > section:target, main:not(:has(> section:target)) > section:first-child { display: block; }
+main > section:target, main > section:has(:target), main:not(:has(:target)) > section:first-child { display: block; }
 h1 { font-size: 1.8rem; line-height: 1.25; margin: 0 0 0.25rem; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.35rem; }
 p, ul, ol { margin: 0.35rem 0; color: var(--ink-2); }
