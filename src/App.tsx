@@ -12,6 +12,7 @@ import type { MessageMeta } from './lib/headers'
 import { demoInbox, translateDemo } from './lib/demo'
 import { applyChanges, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, gmailThrottle, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
 import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
+import { countScreen } from './lib/stats'
 import { accountId, accountRefOf, deleteAccount, lastAccountId, listAccounts, loadAccount, saveAccount, setLastAccount, type AccountRef, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
 import { applyToMessages, AuthExpired, cleanSender, demoMailbox, MailError, type MailAction, type Mailbox } from './lib/mailbox'
@@ -839,6 +840,11 @@ export default function App() {
     if (inDemo) history.replaceState(null, '', `${location.pathname}?demo&lang=${lang}`)
     else if (new URLSearchParams(location.search).has('demo')) history.replaceState(null, '', location.pathname)
   }, [inDemo, lang])
+
+  const screen = inDemo ? 'demo' : messages ? 'map' : opening ? null : 'start'
+  useEffect(() => {
+    if (screen) countScreen(screen)
+  }, [screen])
 
   // the demo's mail follows the language switcher, without bringing back what was cleaned up
   useEffect(() => {

@@ -149,7 +149,7 @@ const en = {
     demoCopied: 'Demo link copied. Anyone can open it, without signing in.',
     privacyTitle: 'Privacy in plain words',
     privacy: [
-      'No ads, and nobody follows you around.',
+      'No ads, and nobody follows you around. Visits are counted without cookies or names.',
       'With Google or Microsoft sign-in, your mail goes straight from them to your browser.',
       'With an app password, mail passes through our server, because browsers cannot connect to mail servers. The server keeps nothing.',
       'A mail export is read on your device and is not uploaded.',
@@ -599,7 +599,7 @@ const fr: Strings = {
     demoCopied: 'Lien de la démo copié. Tout le monde peut l’ouvrir, sans se connecter.',
     privacyTitle: 'La vie privée en clair',
     privacy: [
-      'Pas de publicité, et personne ne vous suit.',
+      'Pas de publicité, et personne ne vous suit. Les visites sont comptées sans cookie ni nom.',
       'Avec la connexion Google ou Microsoft, votre courrier va directement de chez eux à votre navigateur.',
       'Avec un mot de passe d’application, le courrier passe par notre serveur, car un navigateur ne peut pas joindre un serveur de messagerie. Le serveur ne garde rien.',
       'Un export est lu sur votre appareil et n’est pas envoyé.',
@@ -1027,7 +1027,7 @@ const arS: Strings = {
     demoCopied: 'نُسخ رابط العرض التجريبي. يستطيع أي شخص فتحه دون تسجيل دخول.',
     privacyTitle: 'الخصوصية بكلمات بسيطة',
     privacy: [
-      'لا إعلانات، ولا أحد يتتبعك.',
+      'لا إعلانات، ولا أحد يتتبعك. تُعدّ الزيارات دون ملفات تعريف ارتباط ودون أسماء.',
       'مع تسجيل الدخول بحساب Google أو Microsoft، ينتقل بريدك منهما مباشرة إلى متصفحك.',
       'مع كلمة مرور التطبيق، يمر البريد عبر خادمنا لأن المتصفح لا يستطيع الاتصال بخوادم البريد. لا يحتفظ الخادم بشيء.',
       'يُقرأ ملف التصدير على جهازك ولا يُرفع.',
