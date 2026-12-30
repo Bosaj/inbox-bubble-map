@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as ImageIcon, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
+import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as ImageIcon, Link2, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
 import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type Filters, type LayoutMode } from './lib/display'
 import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
@@ -137,11 +137,13 @@ export default function App() {
   const [googleCfg, setGoogleCfg] = useState<GoogleStatus | null>(null)
   const [resume, setResume] = useState<CachedAccount | null>(null)
   const [fromMicrosoft] = useState(() => Boolean(msClientId) && backFromMicrosoft())
+  /** Opened through the demo's own link. */
+  const [demoLink] = useState(() => new URLSearchParams(location.search).has('demo'))
   /** On the way to the map (back from a sign-in, or a return visit) or to a sign-in page: the start page stays hidden. */
   const [opening, setOpening] = useState<'map' | 'google' | 'microsoft' | null>(() => {
     if (fromMicrosoft) return 'map'
     const params = new URLSearchParams(location.search)
-    if (params.has('start')) return null
+    if (params.has('start') || demoLink) return null
     const auth = params.get('auth')
     if (auth === 'google') return 'map'
     const last = lastAccountId()
@@ -236,6 +238,9 @@ export default function App() {
     setMailbox(box)
     setProvider(null)
   }, [resetMap])
+
+  const langRef = useRef(lang)
+  const openDemo = () => load(demoInbox(lang), { kind: 'demo' }, demoMailbox(() => messagesRef.current, () => langRef.current))
 
   /** Back to the start page. Accounts stay signed in and their maps stay on the device. */
   const closeMap = () => {
@@ -483,8 +488,9 @@ export default function App() {
     const auth = params.get('auth')
     let failure: string | null = null
     // the crash screen's way out: a saved map that breaks the page must not open again by itself
-    if (params.has('start')) {
-      history.replaceState(null, '', location.pathname)
+    if (params.has('start') || demoLink) {
+      if (demoLink) openDemo()
+      else history.replaceState(null, '', location.pathname)
       void googleStatus().then((status) => live && setGoogleCfg(status))
       return () => {
         live = false
@@ -827,12 +833,14 @@ export default function App() {
       return { msgs, box: imapMailbox(opts) }
     })
 
-  const onDemo = () => {
-    load(demoInbox(lang), { kind: 'demo' }, demoMailbox(() => messagesRef.current, () => langRef.current))
-  }
+  // the address bar shows the demo's own link while the demo is open, ready to share
+  const inDemo = Boolean(messages) && source.kind === 'demo'
+  useEffect(() => {
+    if (inDemo) history.replaceState(null, '', `${location.pathname}?demo&lang=${lang}`)
+    else if (new URLSearchParams(location.search).has('demo')) history.replaceState(null, '', location.pathname)
+  }, [inDemo, lang])
 
   // the demo's mail follows the language switcher, without bringing back what was cleaned up
-  const langRef = useRef(lang)
   useEffect(() => {
     if (langRef.current === lang) return
     langRef.current = lang
@@ -1009,7 +1017,7 @@ export default function App() {
       <I18nContext.Provider value={i18n}>
         <ImportScreen
           onFiles={onFiles}
-          onDemo={onDemo}
+          onDemo={openDemo}
           resume={
             resume
               ? {
@@ -1200,14 +1208,21 @@ export default function App() {
               onLogout={() => void logout()}
             />
           ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={closeMap}
-              title={t.newImportHint}
-            >
-              <RotateCcw size={16} /> <span className="max-sm:sr-only">{t.newImport}</span>
-            </Button>
+            <>
+              {inDemo && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title={t.landing.demoShare}
+                  onClick={() => void navigator.clipboard?.writeText(location.href).then(() => setNotice(t.landing.demoCopied), () => {})}
+                >
+                  <Link2 size={16} /> <span className="max-2xl:sr-only">{t.landing.demoShare}</span>
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" onClick={closeMap} title={t.newImportHint}>
+                <RotateCcw size={16} /> <span className="max-sm:sr-only">{t.newImport}</span>
+              </Button>
+            </>
           )}
           <span className="hidden md:inline-flex">
             <InstallButton />

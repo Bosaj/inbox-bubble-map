@@ -25,6 +25,8 @@ interface Props {
   tool: 'pan' | 'select'
   unpinToken: number
   onPinned?: (count: number) => void
+  /** A picture of the map: no zoom buttons. */
+  preview?: boolean
 }
 
 const SIZE = 1000
@@ -80,7 +82,7 @@ const PARTICLES = Array.from({ length: 10 }, (_, i) => {
 type Drag = { ids: string[]; offsets: Map<string, { x: number; y: number }>; startX: number; startY: number; moved: boolean; grab: string }
 
 export function BubbleMap(props: Props) {
-  const { senders, selected, onSelect, matches, popping, svgRef: externalRef, colorBy, layout, logos, multi, onMulti, tool, unpinToken, onPinned } = props
+  const { senders, selected, onSelect, matches, popping, svgRef: externalRef, colorBy, layout, logos, multi, onMulti, tool, unpinToken, onPinned, preview } = props
   const { t: tx } = useI18n()
   const size = useMedia(PHONE) ? SIZE_PHONE : SIZE
   const HALF = size / 2 + 40
@@ -638,7 +640,7 @@ export function BubbleMap(props: Props) {
         </div>
       )}
 
-      <div className="glass absolute bottom-3 end-3 flex flex-col overflow-hidden rounded-2xl border border-line max-lg:bottom-1.5 max-lg:flex-row">
+      <div className={preview ? 'hidden' : 'glass absolute bottom-3 end-3 flex flex-col overflow-hidden rounded-2xl border border-line max-lg:bottom-1.5 max-lg:flex-row'}>
         <button type="button" aria-label={tx.zoomIn} title={tx.zoomIn} onClick={() => zoomBy(1.4)} className="press grid size-10 max-lg:size-11 place-items-center text-ink-2 hover:bg-surface-2 hover:text-ink">
           <Plus size={17} />
         </button>

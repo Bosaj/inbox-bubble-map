@@ -6,6 +6,7 @@ import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
 import { ProviderLogo } from './ProviderLogo'
 import { AccountList } from './AccountMenu'
+import { Landing, SiteLinks } from './Landing'
 import type { AccountRef } from '../lib/store'
 
 export interface Progress {
@@ -124,10 +125,13 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
       }}
     >
       <div className="absolute end-4 top-4 z-10 flex items-center gap-2 sm:end-6 sm:top-5">
+        <a href={`/guide.html#${lang}`} className="press hidden min-h-10 items-center rounded-xl px-3 text-[13px] font-semibold text-ink-2 hover:text-ink sm:inline-flex">
+          {t.landing.guide}
+        </a>
         <InstallButton />
         <LangSwitch />
       </div>
-      <main className="mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:py-12">
+      <main className="mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:pb-12">
         <section className="enter lg:self-end">
           <div className="mb-6 flex items-center gap-3">
             <span className="size-12">
@@ -145,6 +149,9 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
             {t.hero.after}
           </h1>
           <p className="mt-4 max-w-md text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{t.intro}</p>
+          <Button variant="ghost" onClick={onDemo} className="mt-5 border border-line-strong">
+            <Sparkles size={16} className="text-accent" /> {t.demo}
+          </Button>
           <ul className="mt-6 hidden space-y-2 text-[14px] text-ink-2 lg:block">
             <li className="flex items-center gap-2.5">
               <span className="size-2.5 rounded-full bg-bulk" /> {t.bullets[0]}
@@ -269,12 +276,6 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                     ))}
                   </ul>
                 </WayGroup>
-
-                <div className="mt-4 grid gap-2">
-                  <Button variant="ghost" onClick={onDemo} className="border border-line">
-                    <Sparkles size={16} className="text-accent" /> {t.demo}
-                  </Button>
-                </div>
               </>
             )}
             {error && (
@@ -285,8 +286,10 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
           </div>
         </section>
       </main>
-      <footer className="mx-auto flex min-h-[4.5rem] max-w-5xl items-center justify-center px-5 pb-4 text-center text-[12px] leading-relaxed text-ink-2">
-        <p>{t.trademarks}</p>
+      <Landing onDemo={onDemo} />
+      <footer className="mx-auto max-w-5xl border-t border-line px-5 pb-6 pt-3 text-center text-[12px] leading-relaxed text-ink-2">
+        <SiteLinks />
+        <p className="mt-2">{t.trademarks}</p>
       </footer>
     </div>
   )

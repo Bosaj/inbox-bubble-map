@@ -6,7 +6,7 @@
 [![License: proprietary](https://img.shields.io/badge/license-proprietary-555)](LICENSE)
 [![Privacy](https://img.shields.io/badge/privacy-no%20server%20storage%2C%20no%20tracking-4a3aa7)](https://inbox-bubble-map.vercel.app/privacy.html)
 
-**Live:** https://inbox-bubble-map.vercel.app · **Status:** v0.10 — installable, reads emails aloud, Gmail and Outlook stay signed in, your **whole mailbox** loads in the background (newest first), the map opens instantly from this device and only new mail syncs. Read and clean mail from the map, in Arabic, French or English.
+**Live:** https://inbox-bubble-map.vercel.app · **Demo, no sign-in:** [English](https://inbox-bubble-map.vercel.app/?demo&lang=en), [français](https://inbox-bubble-map.vercel.app/?demo&lang=fr), [العربية](https://inbox-bubble-map.vercel.app/?demo&lang=ar) · [How to use](https://inbox-bubble-map.vercel.app/guide.html) · **Status:** v0.10 — installable, reads emails aloud, Gmail and Outlook stay signed in, your **whole mailbox** loads in the background (newest first), the map opens instantly from this device and only new mail syncs. Read and clean mail from the map, in Arabic, French or English.
 **Author:** Oussama Elhadji (`@Bosaj`) <oussousselhadji@gmail.com>.
 
 <p align="center"><img src="docs/map-logos-dark.webp" alt="Premium dark theme: glossy bubbles with company logos (GitHub, LinkedIn, Medium, Booking.com…) and inbox insights" width="820" /></p>
