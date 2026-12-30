@@ -4,7 +4,8 @@
  * The browser only ever talks to this site, so the list of who emails you is
  * never revealed to an icon service tied to your IP. Icons come from fixed,
  * public icon services (no fetch to the sender's own server, so no SSRF), are
- * size-limited, type-checked and cached at the CDN for 30 days.
+ * size-limited, type-checked and cached for 30 days, at the CDN and in the
+ * visitor's browser: every logo a browser asks for again counts as a request.
  */
 import { isPublicHostname } from './_lib/net.js'
 
@@ -52,7 +53,7 @@ export async function handleLogo(request: Request, f: Fetch = fetch): Promise<Re
       return new Response(hit.body, {
         headers: {
           'content-type': hit.type,
-          'cache-control': 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800',
+          'cache-control': 'public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=604800',
           'x-content-type-options': 'nosniff',
           'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         },
@@ -62,7 +63,7 @@ export async function handleLogo(request: Request, f: Fetch = fetch): Promise<Re
   // a timeout says nothing about the domain: let the next visit try again
   if (failed) return new Response(null, { status: 502, headers: { 'cache-control': 'no-store' } })
   // negative result is cached too, so unknown senders don't hit the sources again
-  return new Response(null, { status: 404, headers: { 'cache-control': 'public, max-age=86400, s-maxage=604800' } })
+  return new Response(null, { status: 404, headers: { 'cache-control': 'public, max-age=604800, s-maxage=604800' } })
 }
 
 export function GET(request: Request): Promise<Response> {

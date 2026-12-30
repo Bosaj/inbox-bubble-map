@@ -56,6 +56,7 @@ describe('logos and monograms', () => {
 
   it('asks for logos on this site only', () => {
     expect(logoUrl('amazon.com')).toBe('/api/logo?d=amazon.com')
+    expect(logoUrl('news.amazon.com')).toBe(logoUrl('amazon.com')) // one request per company
   })
 
   it('keeps bubbles readable next to one huge sender', () => {

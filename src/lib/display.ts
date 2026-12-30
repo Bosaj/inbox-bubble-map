@@ -48,8 +48,11 @@ export function providerDomain(s: Sender): string | null {
   return isPersonalMail(root) ? root.replace(/^googlemail\./, 'gmail.') : null
 }
 
-/** Always our own proxy, so the visitor's browser never tells an icon service who writes to them. */
-export const logoUrl = (domain: string) => `/api/logo?d=${encodeURIComponent(domain)}`
+/**
+ * Always our own proxy, so the visitor's browser never tells an icon service who writes to them.
+ * news.shop.com and mail.shop.com share one logo and one request.
+ */
+export const logoUrl = (domain: string) => `/api/logo?d=${encodeURIComponent(rootDomain(domain))}`
 
 export function initials(label: string): string {
   const words = label
