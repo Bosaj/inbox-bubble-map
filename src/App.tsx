@@ -165,6 +165,7 @@ export default function App() {
   const [tab, setTab] = useState<'candidates' | 'cleanup'>('candidates')
   const [range, setRange] = useState<number | null>(null)
   const [provider, setProvider] = useState<Provider | null>(null)
+  const [withAppPassword, setWithAppPassword] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
   const [cleaned, setCleaned] = useState<Set<string>>(new Set())
@@ -768,8 +769,9 @@ export default function App() {
     }
   }
 
-  const pickProvider = (p: Provider) => {
+  const pickProvider = (p: Provider, appPassword = false) => {
     setConnectError(null)
+    setWithAppPassword(appPassword)
     setProvider(p)
     if (p.id === 'outlook' && msClientId) prepareOutlook(msClientId)
   }
@@ -980,6 +982,7 @@ export default function App() {
     <ConnectDialog
       staySignedIn={Boolean(googleCfg?.configured)}
       provider={provider}
+      startWithAppPassword={withAppPassword}
       onClose={() => {
         if (popupOpen) leavePopup()
         if (popupOpen || !connecting) setProvider(null)

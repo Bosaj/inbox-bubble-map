@@ -16,7 +16,7 @@ describe('provider marks', () => {
 
   it('keeps the names as text on the start page', () => {
     render(<App />)
-    expect(screen.getByText('Gmail')).toBeInTheDocument()
+    expect(screen.getByText('Gmail with app password')).toBeInTheDocument()
     expect(screen.getByText('Zoho Mail')).toBeInTheDocument()
   })
 

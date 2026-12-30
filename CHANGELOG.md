@@ -8,6 +8,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- The start page says who can use each way in: Outlook, Gmail with an app password, other IMAP mailboxes and Google Takeout exports are open to everyone; Google sign-in is for invited testers for now. Yahoo, iCloud, GMX, Zoho, Fastmail and AOL are marked *Coming soon*, without a button, until each is tested with a real account.
+- Connecting Gmail with an app password now lists the steps. The password is wiped from the form when the dialog closes, and the browser is asked not to save it.
 - Logos stay 30 days in the browser (they were asked for again every day), and all addresses of one company share one logo request.
 - The offline copy of the app holds only what the app needs: icons and rarely used alphabets are no longer downloaded in advance.
 - From 31 March 2027 Gmail is read at 270 messages a minute, because Google then holds every app to 300. The map still appears after the first 100 messages, and long trash jobs keep to the same speed.
