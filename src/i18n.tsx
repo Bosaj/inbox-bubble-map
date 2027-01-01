@@ -111,7 +111,7 @@ const en = {
   privacyTitle: 'Private by design.',
   privacyLink: 'Privacy policy',
   trademarks: 'Gmail, Outlook, Yahoo and other names and logos are trademarks of their owners, used only to identify the service.',
-  privacy: 'The map is built from headers, cached on this device so it opens instantly; log out to erase it. A message body is fetched only when you open it, and nothing in your mailbox changes until you confirm. Google keeps you signed in through an encrypted cookie in your browser; our servers store nothing. App-password connections pass through a relay that stores nothing.',
+  privacy: 'Your map stays on this device, and nothing changes in your mailbox until you confirm.',
   connectInbox: 'Connect your inbox',
   ways: {
     note: 'Gmail’s “Sign in with Google” only works for invited testers for now. With any other Gmail account, use an app password or a Takeout export.',
@@ -134,6 +134,31 @@ const en = {
     () => <>Download the zip, unzip it and drop the <code>.mbox</code> file here.</>,
   ],
   demo: 'Explore a demo inbox',
+  landing: {
+    links: 'About this app',
+    howTitle: 'How it works',
+    how: [
+      ['Open your mail', 'Sign in, or open an export file. The map only needs the sender, date and subject of each message.'],
+      ['See who writes', 'Each sender is a bubble. A big bubble means a lot of mail. A bubble close to you wrote recently.'],
+      ['Clean up', 'Unsubscribe, archive or move to trash from the map. Nothing changes until you confirm.'],
+    ] as [string, string][],
+    demoTitle: 'Try it without your mail',
+    demoText: 'The demo inbox is made up. It speaks English, French and Arabic, and needs no sign-in.',
+    demoOpen: 'Open the live demo',
+    demoShare: 'Copy demo link',
+    demoCopied: 'Demo link copied. Anyone can open it, without signing in.',
+    privacyTitle: 'Privacy in plain words',
+    privacy: [
+      'No ads, and nobody follows you around.',
+      'With Google or Microsoft sign-in, your mail goes straight from them to your browser.',
+      'With an app password, mail passes through our server, because browsers cannot connect to mail servers. The server keeps nothing.',
+      'A mail export is read on your device and is not uploaded.',
+      'Your map is kept in your browser. Log out to erase it.',
+      'The app reads a message only when you open it.',
+    ],
+    guide: 'How to use',
+    projects: 'More projects',
+  },
 
   /* connect dialog */
   connect: (name: string) => `Connect ${name}`,
@@ -535,7 +560,7 @@ const fr: Strings = {
   privacyTitle: 'Confidentiel par conception.',
   privacyLink: 'Politique de confidentialité',
   trademarks: 'Gmail, Outlook, Yahoo et les autres noms et logos sont des marques de leurs propriétaires, utilisées uniquement pour identifier le service.',
-  privacy: 'La carte est construite à partir des en-têtes, mis en cache sur cet appareil pour s’ouvrir instantanément ; déconnectez-vous pour les effacer. Le contenu d’un message n’est chargé que si vous l’ouvrez, et rien ne change dans votre boîte sans votre confirmation. Google vous garde connecté grâce à un cookie chiffré dans votre navigateur ; nos serveurs ne stockent rien. Les mots de passe d’application passent par un relais qui ne stocke rien.',
+  privacy: 'Votre carte reste sur cet appareil, et rien ne change dans votre boîte sans votre confirmation.',
   connectInbox: 'Connectez votre boîte',
   ways: {
     note: 'Pour Gmail, « Se connecter avec Google » est réservé aux testeurs invités pour l’instant. Avec un autre compte Gmail, utilisez un mot de passe d’application ou un export Takeout.',
@@ -558,6 +583,31 @@ const fr: Strings = {
     () => <>Téléchargez le zip, décompressez-le et déposez le fichier <code>.mbox</code> ici.</>,
   ],
   demo: 'Explorer une boîte de démonstration',
+  landing: {
+    links: 'À propos de l’application',
+    howTitle: 'Comment ça marche',
+    how: [
+      ['Ouvrez votre courrier', 'Connectez-vous ou ouvrez un fichier d’export. La carte n’a besoin que de l’expéditeur, de la date et de l’objet de chaque message.'],
+      ['Voyez qui vous écrit', 'Chaque expéditeur est une bulle. Une grosse bulle veut dire beaucoup de courrier. Une bulle proche de vous a écrit récemment.'],
+      ['Faites le tri', 'Désabonnez-vous, archivez ou mettez à la corbeille depuis la carte. Rien ne change sans votre confirmation.'],
+    ],
+    demoTitle: 'Essayez sans votre courrier',
+    demoText: 'La boîte de démonstration est inventée. Elle parle français, anglais et arabe, sans connexion.',
+    demoOpen: 'Ouvrir la démo',
+    demoShare: 'Copier le lien de la démo',
+    demoCopied: 'Lien de la démo copié. Tout le monde peut l’ouvrir, sans se connecter.',
+    privacyTitle: 'La vie privée en clair',
+    privacy: [
+      'Pas de publicité, et personne ne vous suit.',
+      'Avec la connexion Google ou Microsoft, votre courrier va directement de chez eux à votre navigateur.',
+      'Avec un mot de passe d’application, le courrier passe par notre serveur, car un navigateur ne peut pas joindre un serveur de messagerie. Le serveur ne garde rien.',
+      'Un export est lu sur votre appareil et n’est pas envoyé.',
+      'Votre carte est gardée dans votre navigateur. Déconnectez-vous pour l’effacer.',
+      'L’application ne lit un message que si vous l’ouvrez.',
+    ],
+    guide: 'Mode d’emploi',
+    projects: 'Autres projets',
+  },
 
   connect: (name) => `Connecter ${name}`,
   close: 'Fermer',
@@ -937,7 +987,7 @@ const arS: Strings = {
   privacyTitle: 'الخصوصية أولًا.',
   privacyLink: 'سياسة الخصوصية',
   trademarks: 'Gmail وOutlook وYahoo وغيرها من الأسماء والشعارات علامات تجارية لأصحابها، وتُستخدم فقط للتعريف بالخدمة.',
-  privacy: 'تُبنى الخريطة من ترويسات الرسائل وتُحفظ على هذا الجهاز لتفتح فورًا، ويمسحها تسجيل الخروج. لا يُجلب محتوى الرسالة إلا عندما تفتحها، ولا يتغير شيء في صندوقك قبل أن تؤكد. يُبقيك Google مسجلًا عبر ملف تعريف ارتباط مشفّر في متصفحك، ولا تخزن خوادمنا شيئًا. تمر اتصالات كلمات مرور التطبيقات عبر وسيط لا يخزن شيئًا.',
+  privacy: 'تبقى خريطتك على هذا الجهاز، ولا يتغير شيء في صندوقك قبل أن تؤكد.',
   connectInbox: 'اربط صندوق بريدك',
   ways: {
     note: 'في Gmail، «تسجيل الدخول بحساب Google» متاح حاليًا للمختبِرين المدعوّين فقط. مع أي حساب Gmail آخر، استخدم كلمة مرور تطبيق أو ملف تصدير من Takeout.',
@@ -960,6 +1010,31 @@ const arS: Strings = {
     () => <>نزّل الملف المضغوط وفك ضغطه ثم أفلت ملف <code>.mbox</code> هنا.</>,
   ],
   demo: 'جرّب صندوقًا تجريبيًا',
+  landing: {
+    links: 'عن التطبيق',
+    howTitle: 'كيف يعمل',
+    how: [
+      ['افتح بريدك', 'سجّل الدخول أو افتح ملف تصدير. لا تحتاج الخريطة إلا إلى مرسل كل رسالة وتاريخها وعنوانها.'],
+      ['اعرف من يراسلك', 'كل مرسل فقاعة. الفقاعة الكبيرة تعني بريدًا كثيرًا، والفقاعة القريبة منك راسلتك مؤخرًا.'],
+      ['رتّب بريدك', 'ألغِ الاشتراك أو أرشف أو انقل إلى المهملات من الخريطة. لا يتغير شيء قبل تأكيدك.'],
+    ],
+    demoTitle: 'جرّبه دون بريدك',
+    demoText: 'الصندوق التجريبي من نسج الخيال، بالعربية والفرنسية والإنجليزية، ودون تسجيل دخول.',
+    demoOpen: 'افتح العرض التجريبي',
+    demoShare: 'انسخ رابط العرض',
+    demoCopied: 'نُسخ رابط العرض التجريبي. يستطيع أي شخص فتحه دون تسجيل دخول.',
+    privacyTitle: 'الخصوصية بكلمات بسيطة',
+    privacy: [
+      'لا إعلانات، ولا أحد يتتبعك.',
+      'مع تسجيل الدخول بحساب Google أو Microsoft، ينتقل بريدك منهما مباشرة إلى متصفحك.',
+      'مع كلمة مرور التطبيق، يمر البريد عبر خادمنا لأن المتصفح لا يستطيع الاتصال بخوادم البريد. لا يحتفظ الخادم بشيء.',
+      'يُقرأ ملف التصدير على جهازك ولا يُرفع.',
+      'تُحفظ خريطتك في متصفحك. سجّل الخروج لمسحها.',
+      'لا يقرأ التطبيق رسالة إلا عندما تفتحها.',
+    ],
+    guide: 'طريقة الاستخدام',
+    projects: 'مشاريع أخرى',
+  },
 
   connect: (name) => `ربط ${name}`,
   close: 'إغلاق',
@@ -1249,6 +1324,9 @@ const arS: Strings = {
 export const STRINGS: Record<Lang, Strings> = { en, fr, ar: arS }
 
 export function initialLang(): Lang {
+  // a shared link can name its language: /?demo&lang=ar
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lang')
+  if (asked === 'en' || asked === 'fr' || asked === 'ar') return asked
   try {
     const saved = localStorage.getItem('ibm:lang')
     if (saved === 'en' || saved === 'fr' || saved === 'ar') return saved
