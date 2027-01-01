@@ -5,9 +5,9 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "inbox-bubble-map.vercel.app" }],
-      "destination": "https://inboxbubble.vercel.app/:path*",
+      "destination": "https://inboxbubble.vercel.app/$1",
       "permanent": true
     }
   ],
