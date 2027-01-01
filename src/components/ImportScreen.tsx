@@ -4,6 +4,8 @@ import { PROVIDERS, type Provider, type ProviderId } from '../lib/providers'
 import { Button, num } from './ui'
 import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
+import { GoogleButton } from './GoogleButton'
+import { MicrosoftButton } from './MicrosoftButton'
 import { ProviderLogo } from './ProviderLogo'
 import { AccountList } from './AccountMenu'
 import { Landing, SiteLinks } from './Landing'
@@ -212,7 +214,10 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                 <p className="mb-3 mt-1 text-[12.5px] leading-relaxed text-ink-2">{t.ways.note}</p>
 
                 <WayGroup title={t.ways.open} open>
-                  <Way id="outlook" title={byId('outlook').name} hint={t.ways.outlook} onClick={() => onProvider(byId('outlook'))} />
+                  <div>
+                    <MicrosoftButton label={t.signInWith('Microsoft')} onClick={() => onProvider(byId('outlook'))} />
+                    <p className="mb-1 mt-1 px-1 text-[12.5px] leading-snug text-ink-2">{t.ways.outlook}</p>
+                  </div>
                   <Way id="gmail" title={t.ways.gmailApp} hint={t.ways.gmailAppHint} onClick={() => onProvider(byId('gmail'), true)} />
                   <Way id="other" title={t.providerName.other!} hint={t.ways.other} onClick={() => onProvider(byId('other'))} />
                 </WayGroup>
@@ -261,7 +266,10 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                 </details>
 
                 <WayGroup title={t.ways.testers}>
-                  <Way id="gmail" title={t.ways.google} hint={t.ways.googleHint} onClick={() => onProvider(byId('gmail'))} />
+                  <div>
+                    <GoogleButton label={t.signInWith('Google')} onClick={() => onProvider(byId('gmail'))} />
+                    <p className="mt-1 px-1 text-[12.5px] leading-snug text-ink-2">{t.ways.googleHint}</p>
+                  </div>
                 </WayGroup>
 
                 <WayGroup title={t.ways.soon}>

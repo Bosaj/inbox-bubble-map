@@ -25,4 +25,10 @@ To drop a mark, remove its line in `src/components/ProviderLogo.tsx`: the button
 
 ## Sign in with Google
 
-`src/components/GoogleButton.tsx` follows the [branding guidelines](https://developers.google.com/identity/branding-guidelines) (light theme, pill shape). `src/assets/google-g.png` comes from Google's download bundle, unmodified. The label uses Google Sans Medium (OFL 1.1, bundled); Arabic letters fall back to IBM Plex Sans Arabic.
+`src/components/GoogleButton.tsx` follows the [branding guidelines](https://developers.google.com/identity/branding-guidelines) (light theme, rectangular shape). The page lets an app use the coloured "G" on its sign-in button when the button follows these rules; it names no separate approval. `src/assets/google-g.png` comes from Google's download bundle, unmodified (compared with the current bundle on 1 January 2027). The label uses Google Sans Medium (OFL 1.1, bundled); Arabic letters fall back to IBM Plex Sans Arabic.
+
+The start screen and the connect dialog use this button. Everywhere else, Gmail is named by text and a plain envelope: the "G" outside a sign-in button, and the Gmail logo, still need approval.
+
+## Sign in with Microsoft
+
+`src/components/MicrosoftButton.tsx` follows the [branding guidelines](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps): the unmodified symbol and the measures and colours of Microsoft's own light button. The Outlook icon is not used.
