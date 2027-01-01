@@ -41,7 +41,7 @@ export function SenderTable({ senders, selected, onSelect, cleanup }: { senders:
                   <button
                     type="button"
                     onClick={() => setSort((s) => ({ col: c.id, dir: s.col === c.id ? ((-s.dir) as 1 | -1) : c.numeric ? -1 : 1 }))}
-                    className={`inline-flex min-h-8 max-lg:min-h-11 items-center gap-1 hover:text-ink ${active ? 'text-ink' : ''}`}
+                    className={`inline-flex min-h-10 max-lg:min-h-11 items-center gap-1 hover:text-ink ${active ? 'text-ink' : ''}`}
                   >
                     {t.col[c.id]}
                     {active && (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}

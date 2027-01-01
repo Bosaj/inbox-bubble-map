@@ -4,6 +4,7 @@
  * confirmed. Tokens and IMAP credentials live only inside these closures,
  * in this tab's memory.
  */
+import type { Lang } from '../i18n'
 import type { MessageMeta } from './headers'
 
 export type MailAction = 'read' | 'unread' | 'archive' | 'trash' | 'spam'
@@ -144,13 +145,28 @@ export async function cleanSender(mb: Mailbox, emails: string[], action: MailAct
 
 /* ---------- demo mailbox: generated mail, actions simulated in memory ---------- */
 
-const LOREM = [
-  'Here is what is new this week, picked for you.',
-  'Your weekly summary is ready. Three stories you might like, and one deal that ends tonight.',
-  'We thought you would enjoy these. Tap through to see the full selection.',
-]
+const DEMO_TEXT: Record<Lang, { body: string[]; note: (from: string) => string; blocked: string; view: string }> = {
+  en: {
+    body: ['Here is what is new this week, picked for you.', 'Your weekly summary is ready. Three stories you might like, and one deal that ends tonight.', 'We thought you would enjoy these. Tap through to see the full selection.'],
+    note: (from) => `This is a demo message from ${from}. Nothing here is real.`,
+    blocked: '(remote image blocked)',
+    view: 'View in browser',
+  },
+  fr: {
+    body: ['Voici les nouveautés de la semaine, choisies pour vous.', 'Votre résumé de la semaine est prêt : trois articles à lire et une offre qui se termine ce soir.', 'Nous avons pensé que cela vous plairait. Découvrez toute la sélection.'],
+    note: (from) => `Ceci est un message de démonstration de ${from}. Rien ici n’est réel.`,
+    blocked: '(image distante bloquée)',
+    view: 'Voir dans le navigateur',
+  },
+  ar: {
+    body: ['إليك جديد هذا الأسبوع، اخترناه لك.', 'ملخصك الأسبوعي جاهز: ثلاث مقالات قد تعجبك وعرض ينتهي الليلة.', 'ظننا أن هذه ستعجبك. اطّلع على المجموعة الكاملة.'],
+    note: (from) => `هذه رسالة تجريبية من ${from}. لا شيء هنا حقيقي.`,
+    blocked: '(حُجبت صورة خارجية)',
+    view: 'عرض في المتصفح',
+  },
+}
 
-export function demoMailbox(getMessages: () => MessageMeta[]): Mailbox {
+export function demoMailbox(getMessages: () => MessageMeta[], getLang: () => Lang = () => 'en'): Mailbox {
   const gone = new Set<string>()
   const read = new Set<string>()
   const itemsFor = (emails: string[]) => {
@@ -174,7 +190,7 @@ export function demoMailbox(getMessages: () => MessageMeta[]): Mailbox {
           from: m.fromName ? `${m.fromName} <${m.fromEmail}>` : m.fromEmail,
           date: m.date,
           unread: m.labels.includes('unread') && !read.has(id),
-          snippet: LOREM[i % LOREM.length],
+          snippet: DEMO_TEXT[getLang()].body[i % 3],
         })),
       }
     },
@@ -189,12 +205,14 @@ export function demoMailbox(getMessages: () => MessageMeta[]): Mailbox {
       const i = all.findIndex((x, k) => (x.id ?? `demo-${k}`) === id)
       const m = all[i]
       if (!m) return { text: '' }
+      const lang = getLang()
+      const text = DEMO_TEXT[lang]
       return {
         subject: m.subject,
         from: m.fromName ? `${m.fromName} <${m.fromEmail}>` : m.fromEmail,
         to: 'you@example.com',
         date: m.date,
-        html: `<div style="max-width:560px;margin:auto"><h2 style="font-family:Georgia,serif">${m.subject.replace(/</g, '&lt;')}</h2><p>${LOREM[i % LOREM.length]}</p><p><img src="https://tracker.example/pixel.gif" alt="(remote image blocked)" width="1" height="1">This is a demo message from <b>${(m.fromName || m.fromEmail).replace(/</g, '&lt;')}</b>. Nothing here is real.</p><p><a href="https://example.com/">View in browser</a></p></div>`,
+        html: `<div dir="${lang === 'ar' ? 'rtl' : 'ltr'}" style="max-width:560px;margin:auto"><h2 style="font-family:Georgia,serif">${m.subject.replace(/</g, '&lt;')}</h2><p>${text.body[i % 3]}</p><p><img src="https://tracker.example/pixel.gif" alt="${text.blocked}" width="1" height="1">${text.note(`<b>${(m.fromName || m.fromEmail).replace(/</g, '&lt;')}</b>`)}</p><p><a href="https://example.com/">${text.view}</a></p></div>`,
       }
     },
     async act(ids, action, onProgress) {

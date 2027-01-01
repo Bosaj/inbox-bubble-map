@@ -165,7 +165,7 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                     <Button variant="primary" className="mt-3 w-full" onClick={resume.onContinue}>
                       <LogIn size={16} /> <span className="truncate">{t.account.continueAs(resume.email)}</span>
                     </Button>
-                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-8 max-lg:min-h-11 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
+                    <button type="button" onClick={resume.onForget} className="mt-2 inline-flex min-h-10 max-lg:min-h-11 items-center gap-1.5 text-[12.5px] font-medium text-ink-3 hover:text-ink">
                       <Trash2 size={13} /> {t.account.forget}
                     </button>
                   </div>
@@ -224,7 +224,7 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                 />
 
                 <details className="group mt-3 rounded-xl px-1 text-[13px] text-ink-2">
-                  <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
+                  <summary className="flex min-h-10 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
                     <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.howMbox}
                   </summary>
                   <ol className="mt-1 list-decimal space-y-1 ps-6 pb-2">

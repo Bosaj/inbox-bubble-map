@@ -5,7 +5,7 @@ import 'd3-transition'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
-import { applyForces, centerNode, CENTER_ID, makeBubble, makeScale, SECTOR, type Bubble } from '../lib/layout'
+import { applyForces, centerNode, CENTER_ID, labelAngle, makeBubble, makeScale, SECTOR, type Bubble, type LabelBox } from '../lib/layout'
 import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
 import { ago, Dot, num, pct, PHONE, useMedia } from './ui'
 import { useI18n } from '../i18n'
@@ -94,6 +94,8 @@ export function BubbleMap(props: Props) {
   const nodesRef = useRef<Map<string, Bubble>>(new Map())
   const elRef = useRef<Map<string, SVGGElement>>(new Map())
   const lineRef = useRef<Map<string, SVGLineElement>>(new Map())
+  const labelRef = useRef<Map<number, SVGGElement>>(new Map())
+  const angleRef = useRef<Map<number, number>>(new Map())
   const pinnedRef = useRef<Set<string>>(new Set())
   const drag = useRef<Drag | null>(null)
   const lasso = useRef<{ x0: number; y0: number; additive: boolean } | null>(null)
@@ -121,6 +123,28 @@ export function BubbleMap(props: Props) {
     return () => ro.disconnect()
   }, [HALF, svgRef])
 
+  /** Moves each ring's label to a spot that no bubble covers. */
+  const placeLabels = useRef(() => {})
+  placeLabels.current = () => {
+    const dots = [...nodesRef.current.values(), { x: 0, y: 0, r: scale.centerR + 10 }]
+    const taken: LabelBox[] = []
+    for (const ring of scale.rings) {
+      const el = labelRef.current.get(ring.days)
+      if (!el) continue
+      const text = el.querySelector('text')!
+      const font = Number(text.getAttribute('font-size'))
+      const w = (text.getComputedTextLength?.() || text.textContent!.length * font * 0.55) / 2 + font * 0.5
+      const angle = labelAngle(ring.radius, { w, h: font * 0.85 }, dots, angleRef.current.get(ring.days) ?? -Math.PI / 4, HALF, taken)
+      angleRef.current.set(ring.days, angle)
+      const [x, y] = [Math.cos(angle) * ring.radius, Math.sin(angle) * ring.radius]
+      taken.push({ x, y, w, h: font * 0.85 })
+      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
+      const plate = el.querySelector('rect')!
+      plate.setAttribute('x', String(-w))
+      plate.setAttribute('width', String(w * 2))
+    }
+  }
+
   const notifyPins = () => {
     setPinVersion((v) => v + 1)
     onPinned?.(pinnedRef.current.size)
@@ -128,6 +152,7 @@ export function BubbleMap(props: Props) {
 
   // one simulation for the component's lifetime
   useEffect(() => {
+    let ticks = 0
     const sim = applyForces(forceSimulation<Bubble>([]), 0.35)
       .velocityDecay(0.32)
       .alphaTarget(reduced ? 0 : IDLE)
@@ -141,6 +166,7 @@ export function BubbleMap(props: Props) {
             line.setAttribute('y2', b.y.toFixed(1))
           }
         }
+        if (ticks++ % 20 === 0) placeLabels.current()
       })
     if (!reduced) sim.force('drift', driftForce(0.05))
     simRef.current = sim
@@ -348,6 +374,8 @@ export function BubbleMap(props: Props) {
   }
 
   const px = fit * t.k // CSS pixels per map unit right now
+  // the bubbles or the size of the letters changed
+  useEffect(() => placeLabels.current(), [bubbles, px, layout, tx])
   const top = useMemo(() => new Set(senders.slice(0, 60).map((s) => s.key)), [senders])
   void pinVersion
 
@@ -546,11 +574,24 @@ export function BubbleMap(props: Props) {
 
           {layout === 'orbit' && (
             <g aria-hidden pointerEvents="none">
-              {scale.rings.map((ring) => (
-                <text key={ring.days} x={ring.radius * 0.7071 + 4 / t.k} y={-ring.radius * 0.7071 - 4 / t.k} fontSize={Math.max(13 / t.k, 10.5 / px)} fill="var(--ink-3)" fontWeight={500} stroke="var(--bg)" strokeWidth={4 / t.k} paintOrder="stroke" strokeLinejoin="round">
-                  {tx.rings[ring.days] ?? tx.rings[365]}
-                </text>
-              ))}
+              {scale.rings.map((ring) => {
+                const font = Math.max(13 / t.k, 10.5 / px)
+                return (
+                  <g
+                    key={ring.days}
+                    ref={(el) => {
+                      if (el) labelRef.current.set(ring.days, el)
+                      else labelRef.current.delete(ring.days)
+                    }}
+                    className="ring-label"
+                  >
+                    <rect y={-font * 0.85} height={font * 1.7} rx={font * 0.85} fill="var(--bg)" opacity={0.85} />
+                    <text textAnchor="middle" dy={font * 0.35} fontSize={font} fill="var(--ink-2)" fontWeight={500}>
+                      {tx.rings[ring.days] ?? tx.rings[365]}
+                    </text>
+                  </g>
+                )
+              })}
             </g>
           )}
           {layout === 'orbit' && (
