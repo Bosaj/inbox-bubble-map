@@ -96,6 +96,9 @@ export function SiteLinks({ className = '' }: { className?: string }) {
       <a className={item} href={`/terms.html#${lang}`}>
         {t.landing.terms}
       </a>
+      <a className={item} href={`/privacy.html#${lang}-contact`}>
+        {t.landing.contact}
+      </a>
       <a className={item} href="https://bosaj.vercel.app/" target="_blank" rel="noopener">
         {t.landing.projects} <ArrowUpRight size={14} />
       </a>

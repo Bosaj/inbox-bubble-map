@@ -167,6 +167,7 @@ const en = {
     ],
     guide: 'How to use',
     terms: 'Terms of use',
+    contact: 'Contact',
     projects: 'More projects',
   },
 
@@ -625,6 +626,7 @@ const fr: Strings = {
     ],
     guide: 'Mode d’emploi',
     terms: 'Conditions d’utilisation',
+    contact: 'Contact',
     projects: 'Autres projets',
   },
 
@@ -1061,6 +1063,7 @@ const arS: Strings = {
     ],
     guide: 'طريقة الاستخدام',
     terms: 'شروط الاستخدام',
+    contact: 'تواصل معنا',
     projects: 'مشاريع أخرى',
   },
 

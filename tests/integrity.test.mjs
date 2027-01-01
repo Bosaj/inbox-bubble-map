@@ -48,6 +48,13 @@ describe('repository', () => {
     for (const file of ['index.html', 'README.md', 'SECURITY.md', ...files('src'), ...files('public')].filter((f) => /\.(html|md|tsx?|txt|xml)$/.test(f))) expect(read(file), file).not.toContain(old)
   })
 
+  it('has contact headings and an error page in every language', () => {
+    for (const lang of ['en', 'fr', 'ar']) {
+      expect(read('public/privacy.html')).toContain(`id="${lang}-contact"`)
+      expect(read('public/404.html')).toContain(`<section lang="${lang}"`)
+    }
+  })
+
   it('documents every environment variable the code reads', () => {
     const code = [...files('src'), ...files('api')].filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.')).map(read).join('\n')
     const used = new Set([...code.matchAll(/\benv\.([A-Z][A-Z0-9_]+)/g)].map((m) => m[1]))

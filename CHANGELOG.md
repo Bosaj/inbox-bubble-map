@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- Start page: the demo is the main button, the light and dark switch is there too, and the footer has a contact link. A wrong address shows a page in English, French and Arabic instead of the host's error.
 - The app has a shorter address, https://inboxbubble.vercel.app. The first address leads there, so old links keep working. Signing in again is needed once, because a browser keeps sign-ins per address.
 - The demo inbox is believable: each made-up company has its own logo and its own subjects, in the three languages. Its people no longer use addresses at real mail providers.
 - People with a Gmail, Outlook or iCloud address get a plain envelope as their badge on the map, because those companies allow their icons only with approval.
