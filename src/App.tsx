@@ -10,7 +10,7 @@ import { ConnectDialog, type ImapForm } from './components/ConnectDialog'
 import { Insights } from './components/Insights'
 import type { MessageMeta } from './lib/headers'
 import { demoInbox, translateDemo } from './lib/demo'
-import { applyChanges, FIRST_BURST, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
+import { applyChanges, fetchGmailMessages, fetchGmailMetadata, gmailChanges, gmailClientId, gmailMailbox, gmailProfile, gmailThrottle, listGmailIds, requestGmailToken, Throttle, type TokenFn } from './lib/gmail'
 import { googleLogout, googleSession, googleStatus, serverTokenSource, startGoogleLogin, type GoogleStatus } from './lib/account'
 import { accountId, accountRefOf, deleteAccount, lastAccountId, listAccounts, loadAccount, saveAccount, setLastAccount, type AccountRef, type CachedAccount } from './lib/store'
 import { AccountMenu } from './components/AccountMenu'
@@ -394,7 +394,7 @@ export default function App() {
     async (email: string, name: string | undefined, getToken: TokenFn, mode: 'server' | 'popup', reauth?: () => Promise<void>, known?: CachedAccount | null) => {
       const run = ++openRun.current
       const id = accountId('gmail', email)
-      const throttle = new Throttle(30, FIRST_BURST)
+      const throttle = gmailThrottle()
       const box = gmailMailbox({ getToken, reauth, throttle })
       const cached = known ?? (await loadAccount(id))
       if (run !== openRun.current) return
@@ -572,7 +572,7 @@ export default function App() {
           const cached = await loadAccount(id)
           if (cached?.messages.length) await openGmail(profile.emailAddress, undefined, getToken, 'popup', reauth)
           else {
-            const throttle = new Throttle(30, FIRST_BURST)
+            const throttle = gmailThrottle()
             await fullGmailImport(profile.emailAddress, undefined, getToken, gmailMailbox({ getToken, reauth, throttle }), throttle, limit, 'popup')
           }
         } catch (err) {

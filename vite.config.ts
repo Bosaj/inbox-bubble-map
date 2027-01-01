@@ -59,6 +59,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       pwaAssets: { config: true },
       includeAssets: ['favicon.svg'],
+      includeManifestIcons: false,
       manifest: {
         name: 'Inbox Bubble Map',
         short_name: 'Bubble Map',
@@ -73,7 +74,8 @@ export default defineConfig({
         // the app shell works offline; mail, sign-in and relays always go to the network
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // redirect.html has its own headers, so it must never come from the cache; og.png is for link previews only
-        globIgnores: ['redirect.html', 'og.png', 'privacy.html'],
+        // Every file here is one request per visitor and deployment: icons and rarely used alphabets load when they are needed.
+        globIgnores: ['redirect.html', 'og.png', 'privacy.html', 'pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png', 'assets/redirect-*.js', 'assets/*-{cyrillic,cyrillic-ext,vietnamese,latin-ext}-*.woff2'],
         // The page itself comes from the network, so a new deployment shows on the next load.
         // The stored copy answers only when the network is down or takes longer than 3 seconds.
         navigateFallback: null,

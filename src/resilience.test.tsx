@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { CrashScreen } from './components/CrashScreen'
 import { demoInbox, demoMessages, translateDemo } from './lib/demo'
+import { FIRST_BURST, gmailThrottle } from './lib/gmail'
 import { labelAngle } from './lib/layout'
 import { saveAccount } from './lib/store'
 
@@ -86,5 +87,36 @@ describe('ring labels', () => {
     expect(Math.abs(q.x - p.x) > 60 || Math.abs(q.y - p.y) > 16).toBe(true)
     const inside = box(labelAngle(200, size, [], 0, 190))
     expect(Math.abs(inside.x) + 30).toBeLessThanOrEqual(190)
+  })
+})
+
+describe('Gmail reading speed', () => {
+  afterEach(() => vi.useRealTimers())
+  /** Most reads that start within any one minute, for an import that never stops. */
+  const busiestMinute = async (start: number, minutes: number) => {
+    vi.useFakeTimers({ now: start })
+    const throttle = gmailThrottle(start)
+    const at: number[] = []
+    let on = true
+    void (async () => {
+      while (on) {
+        await throttle.take()
+        at.push(Date.now())
+      }
+    })()
+    await vi.advanceTimersByTimeAsync(minutes * 60_000)
+    on = false
+    return { first: at.filter((t) => t - start < 1000).length, max: Math.max(...at.map((t) => at.filter((x) => x >= t && x < t + 60_000).length)) }
+  }
+
+  it('stays under 300 a minute once the published limits apply, and still opens with a burst', async () => {
+    const { first, max } = await busiestMinute(Date.UTC(2027, 3, 2), 4)
+    expect(first).toBeGreaterThanOrEqual(FIRST_BURST)
+    expect(max).toBeLessThanOrEqual(290)
+  })
+
+  it('keeps today’s speed until then', async () => {
+    const { max } = await busiestMinute(Date.UTC(2027, 0, 5), 1)
+    expect(max).toBeGreaterThan(1500)
   })
 })

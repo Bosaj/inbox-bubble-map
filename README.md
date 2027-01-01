@@ -49,7 +49,7 @@ Outlook.com switched off IMAP app passwords in September 2024, which is why Outl
 ## Features
 
 - **Premium look.** Geist and Instrument Serif type, an aurora background, glass panels, and glossy 3D bubbles with depth. Each company bubble carries its **logo** on a white plate. Personal addresses (Gmail, Yahoo, Outlook, iCloud…) get the person's initials with a small provider badge.
-- **Logos without leaking who emails you.** Icons load through this site's `/api/logo` proxy (cached 30 days at the CDN, fixed icon sources only), so no icon service ever sees your sender list tied to your IP. Logos can be switched off in *Display*.
+- **Logos without leaking who emails you.** Icons load through this site's `/api/logo` proxy (kept 30 days at the CDN and in the browser, fixed icon sources only), so no icon service ever sees your sender list tied to your IP. Logos can be switched off in *Display*.
 - **Colour classes.** Colour by type, unread rate (sequential), last seen (sequential) or "can unsubscribe", each with a matching legend.
 - **Filters.** Only unsubscribable, minimum unread %, minimum messages, last wrote within, and Gmail tab, with an active-filter count and a reset.
 - **Arrange it your way.** Drag a bubble and it stays where you drop it (double-click to release; *Unpin all* in *Display*). Layouts: **Orbit** (recency), **Clusters** (by type) or **Free**.

@@ -117,9 +117,12 @@ export class Throttle {
   private last = Date.now()
   private pausedUntil = 0
   private lastPenalty = 0
+  private slowUntil = 0
+  /** `afterBurst`: the rate for the minute after a full burst, so that burst and steady reads together fit a per-minute limit. */
   constructor(
     public perSecond: number,
     private burst = perSecond,
+    private afterBurst = perSecond,
   ) {
     this.tokens = burst
   }
@@ -131,13 +134,15 @@ export class Throttle {
         await sleep(this.pausedUntil - now)
         continue
       }
-      this.tokens = Math.min(this.burst, this.tokens + ((now - this.last) / 1000) * this.perSecond)
+      const rate = now < this.slowUntil ? Math.min(this.afterBurst, this.perSecond) : this.perSecond
+      this.tokens = Math.min(this.burst, this.tokens + ((now - this.last) / 1000) * rate)
       this.last = now
+      if (this.tokens >= this.burst) this.slowUntil = now + 60_000
       if (urgent || this.tokens >= 1) {
         this.tokens -= 1
         return
       }
-      await sleep(Math.ceil(((1 - this.tokens) / this.perSecond) * 1000))
+      await sleep(Math.ceil(((1 - this.tokens) / rate) * 1000))
     }
   }
   /** Back off after a rate-limit answer and slow down for the rest of the run. */
@@ -145,7 +150,7 @@ export class Throttle {
     const now = Date.now()
     this.pausedUntil = Math.max(this.pausedUntil, now + ms)
     // many workers hit the limit at once: slow down once per burst, not once per failed request
-    if (now - this.lastPenalty > 2000) this.perSecond = Math.max(5, this.perSecond * 0.75)
+    if (now - this.lastPenalty > 2000) this.perSecond = Math.max(2, this.perSecond * 0.75)
     this.lastPenalty = now
     this.tokens = Math.min(this.tokens, 0)
   }
@@ -199,8 +204,8 @@ interface StreamOpts {
 }
 
 /**
- * Fetch metadata for these message ids. Gmail allows about 50 reads a second per
- * user, so requests share a throttle and a rate-limit answer pauses everyone.
+ * Fetch metadata for these message ids. Gmail limits reads per user, so requests
+ * share a throttle (see gmailThrottle) and a rate-limit answer pauses everyone.
  * `onChunk` streams results; a message that keeps failing is skipped.
  */
 export async function fetchGmailMessages(token: string | TokenFn, ids: string[], { concurrency = 12, throttle = new Throttle(30), onProgress, onChunk, chunkEvery = 1500, signal, fetchImpl = fetch }: StreamOpts = {}): Promise<MessageMeta[]> {
@@ -268,6 +273,16 @@ export async function listGmailIds(token: string | TokenFn, limit: number, { thr
 
 /** How many reads may go out at once before the steady rate applies: enough for the first map. */
 export const FIRST_BURST = 150
+
+/**
+ * From this day Google holds every project to its published limits: 6,000 units a minute per user,
+ * and reading one message's headers costs 20, so 300 reads a minute.
+ * https://developers.google.com/workspace/gmail/api/reference/quota
+ */
+const PUBLISHED_LIMITS_FROM = Date.UTC(2027, 2, 31)
+
+/** The reading speed Gmail accepts: today's, then 270 reads a minute (which leaves room for what the user clicks). */
+export const gmailThrottle = (now = Date.now()) => (now < PUBLISHED_LIMITS_FROM ? new Throttle(30, FIRST_BURST) : new Throttle(4.5, FIRST_BURST, 2))
 
 /**
  * Fetch metadata for the newest `limit` received messages, skipping ids already known.
@@ -446,13 +461,13 @@ export interface GmailMailboxOptions {
   throttle?: Throttle
 }
 
-export function gmailMailbox({ getToken, reauth, fetchImpl = fetch, throttle = new Throttle(30) }: GmailMailboxOptions): Mailbox {
-  const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+export function gmailMailbox({ getToken, reauth, fetchImpl = fetch, throttle = gmailThrottle() }: GmailMailboxOptions): Mailbox {
+  const api = async <T,>(path: string, init?: RequestInit, urgent = true): Promise<T> => {
     try {
-      return await call<T>(`${API}${path}`, await getToken(), fetchImpl, init, throttle, 0, true)
+      return await call<T>(`${API}${path}`, await getToken(), fetchImpl, init, throttle, 0, urgent)
     } catch (err) {
       // the cached token may have just expired: refresh once and retry
-      if (err instanceof AuthExpired) return call<T>(`${API}${path}`, await getToken(true), fetchImpl, init, throttle, 0, true)
+      if (err instanceof AuthExpired) return call<T>(`${API}${path}`, await getToken(true), fetchImpl, init, throttle, 0, urgent)
       throw err
     }
   }
@@ -503,9 +518,11 @@ export function gmailMailbox({ getToken, reauth, fetchImpl = fetch, throttle = n
     async act(ids, action, onProgress) {
       let done = 0
       if (action === 'trash') {
-        // messages.trash is the documented way to trash; it stays recoverable for 30 days
+        // messages.trash is the documented way to trash; it stays recoverable for 30 days.
+        // One request per message: a long list keeps to the reading speed instead of running into the limit.
+        const urgent = ids.length <= 50
         await pool(ids, 6, async (id) => {
-          await api(`/messages/${id}/trash`, { method: 'POST' })
+          await api(`/messages/${id}/trash`, { method: 'POST' }, urgent)
           onProgress?.(++done)
         })
         return done

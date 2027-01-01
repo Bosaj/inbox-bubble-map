@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- Logos stay 30 days in the browser (they were asked for again every day), and all addresses of one company share one logo request.
+- The offline copy of the app holds only what the app needs: icons and rarely used alphabets are no longer downloaded in advance.
+- From 31 March 2027 Gmail is read at 270 messages a minute, because Google then holds every app to 300. The map still appears after the first 100 messages, and long trash jobs keep to the same speed.
 - Buttons in the desktop toolbar and panels are at least 40 pixels high.
 
 ### Fixed
