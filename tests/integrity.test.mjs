@@ -42,7 +42,9 @@ describe('repository', () => {
   it('sends the first address to the short one, and names only the short one', () => {
     const old = 'inbox-bubble-map.vercel.app'
     const { redirects } = JSON.parse(read('vercel.json'))
-    expect(redirects).toEqual([{ source: '/:path*', has: [{ type: 'host', value: old }], destination: 'https://inboxbubble.vercel.app/:path*', permanent: true }])
+    expect(redirects).toEqual([{ source: '/(.*)', has: [{ type: 'host', value: old }], destination: 'https://inboxbubble.vercel.app/$1', permanent: true }])
+    // '/:path*' skips the start page itself
+    for (const path of ['/', '/guide.html', '/api/google/login']) expect(path).toMatch(new RegExp(`^${redirects[0].source}$`))
     for (const file of ['index.html', 'README.md', 'SECURITY.md', ...files('src'), ...files('public')].filter((f) => /\.(html|md|tsx?|txt|xml)$/.test(f))) expect(read(file), file).not.toContain(old)
   })
 
