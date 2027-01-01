@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/Bosaj/inbox-bubble-map/actions/workflows/ci.yml/badge.svg)](https://github.com/Bosaj/inbox-bubble-map/actions/workflows/ci.yml)
 [![License: proprietary](https://img.shields.io/badge/license-proprietary-555)](LICENSE)
-[![Privacy](https://img.shields.io/badge/privacy-no%20server%20storage%2C%20no%20tracking-4a3aa7)](https://inbox-bubble-map.vercel.app/privacy.html)
+[![Privacy](https://img.shields.io/badge/privacy-no%20server%20storage%2C%20no%20tracking-4a3aa7)](https://inboxbubble.vercel.app/privacy.html)
 
-**Live:** https://inbox-bubble-map.vercel.app · **Demo, no sign-in:** [English](https://inbox-bubble-map.vercel.app/?demo&lang=en), [français](https://inbox-bubble-map.vercel.app/?demo&lang=fr), [العربية](https://inbox-bubble-map.vercel.app/?demo&lang=ar) · [How to use](https://inbox-bubble-map.vercel.app/guide.html) · **Status:** v0.10 — installable, reads emails aloud, Gmail and Outlook stay signed in, your **whole mailbox** loads in the background (newest first), the map opens instantly from this device and only new mail syncs. Read and clean mail from the map, in Arabic, French or English.
+**Live:** https://inboxbubble.vercel.app · **Demo, no sign-in:** [English](https://inboxbubble.vercel.app/?demo&lang=en), [français](https://inboxbubble.vercel.app/?demo&lang=fr), [العربية](https://inboxbubble.vercel.app/?demo&lang=ar) · [How to use](https://inboxbubble.vercel.app/guide.html) · **Status:** v0.10 — installable, reads emails aloud, Gmail and Outlook stay signed in, your **whole mailbox** loads in the background (newest first), the map opens instantly from this device and only new mail syncs. Read and clean mail from the map, in Arabic, French or English.
 **Author:** Oussama Elhadji (`@Bosaj`) <oussousselhadji@gmail.com>.
 
 <p align="center"><img src="docs/map-logos-dark.webp" alt="Premium dark theme: glossy bubbles with company logos (GitHub, LinkedIn, Medium, Booking.com…) and inbox insights" width="820" /></p>
@@ -84,7 +84,7 @@ Outlook.com switched off IMAP app passwords in September 2024, which is why Outl
 - **Reading mail.** HTML is shown in a sandboxed iframe (no scripts, no same-origin) with its own CSP (`default-src 'none'; img-src data: cid:`), so remote images, fonts and forms are blocked.
 - No tracking cookies. Vercel Web Analytics counts how often the start page, the demo and a map are opened: no cookies, fixed page names only, and nothing for browsers that send Do Not Track or Global Privacy Control (`src/lib/stats.ts`). The only cookies are Microsoft's sign-in library key, one sealed session per signed-in Google account (up to 180 days, eight accounts at most) and a 10-minute one during sign-in. The language and theme are kept in localStorage.
 - Unsubscribe links come from the emails and open only when you click them. Only web (`http:`/`https:`) and `mailto:` links are accepted, and one-click requests go to `https:` only. The newest message's link wins, because older ones expire.
-- The full policy, in English, French and Arabic, is at [`/privacy.html`](https://inbox-bubble-map.vercel.app/privacy.html).
+- The full policy, in English, French and Arabic, is at [`/privacy.html`](https://inboxbubble.vercel.app/privacy.html).
 - **Company logos** are requested from this site (`/api/logo?d=domain`), which fetches them from fixed icon services and caches them. Your browser never contacts an icon service, and the proxy never connects to the sender's own server, so it can't be used for SSRF. People and personal addresses never get logo requests.
 
 ## Architecture

@@ -80,7 +80,7 @@ export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
     ctx.drawImage(img, 0, 0, size, size)
     ctx.font = `500 16px ${css.getPropertyValue('--font-sans') || 'sans-serif'}`
     ctx.fillStyle = css.getPropertyValue('--ink-3').trim() || '#888'
-    ctx.fillText('Inbox Bubble Map · inbox-bubble-map.vercel.app', 24, size - 24)
+    ctx.fillText('Inbox Bubble Map · inboxbubble.vercel.app', 24, size - 24)
     return await new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('toBlob failed'))), 'image/png'))
   } finally {
     URL.revokeObjectURL(url)

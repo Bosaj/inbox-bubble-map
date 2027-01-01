@@ -31,12 +31,19 @@ describe('repository', () => {
   })
 
   it('serves every page and image that search engines and link previews are told about', () => {
-    const site = 'https://inbox-bubble-map.vercel.app/'
-    const paths = [...(read('index.html') + read('public/sitemap.xml') + read('public/robots.txt')).matchAll(/https:\/\/inbox-bubble-map\.vercel\.app\/([^"<\s]*)/g)].map((m) => m[1])
+    const site = 'https://inboxbubble.vercel.app/'
+    const paths = [...(read('index.html') + read('public/sitemap.xml') + read('public/robots.txt')).matchAll(/https:\/\/inboxbubble\.vercel\.app\/([^"<\s]*)/g)].map((m) => m[1])
     expect(paths.length).toBeGreaterThan(4)
     for (const path of paths) expect(existsSync(path ? join('public', path) : 'index.html'), site + path).toBe(true)
     const png = readFileSync('public/og.png')
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]) // as declared in og:image:width / height
+  })
+
+  it('sends the first address to the short one, and names only the short one', () => {
+    const old = 'inbox-bubble-map.vercel.app'
+    const { redirects } = JSON.parse(read('vercel.json'))
+    expect(redirects).toEqual([{ source: '/:path*', has: [{ type: 'host', value: old }], destination: 'https://inboxbubble.vercel.app/:path*', permanent: true }])
+    for (const file of ['index.html', 'README.md', 'SECURITY.md', ...files('src'), ...files('public')].filter((f) => /\.(html|md|tsx?|txt|xml)$/.test(f))) expect(read(file), file).not.toContain(old)
   })
 
   it('documents every environment variable the code reads', () => {

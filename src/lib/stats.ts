@@ -10,12 +10,12 @@ const PATH: Record<Screen, string> = { start: '/', demo: '/demo', map: '/map' }
 
 /** Only the public site counts, and not for people whose browser asks not to be tracked. */
 export function mayCount(host = location.hostname, nav: Navigator & { globalPrivacyControl?: boolean } = navigator): boolean {
-  return host === 'inbox-bubble-map.vercel.app' && nav.doNotTrack !== '1' && !nav.globalPrivacyControl
+  return host === 'inboxbubble.vercel.app' && nav.doNotTrack !== '1' && !nav.globalPrivacyControl
 }
 
 /** Rewrites the page address to the bare name of the screen, whatever the address bar holds. */
 export function scrub<T extends { url: string }>(event: T, screen: Screen): T {
-  return { ...event, url: `https://inbox-bubble-map.vercel.app${PATH[screen]}` }
+  return { ...event, url: `https://inboxbubble.vercel.app${PATH[screen]}` }
 }
 
 let started = false
