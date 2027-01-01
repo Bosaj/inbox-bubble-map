@@ -12,6 +12,8 @@ export interface Provider {
   mailboxes?: { value: string; label: string }[]
   appPasswordUrl?: string
   appPasswordSteps?: string
+  /** Not proven with a real account yet: listed as "coming soon", without a button. */
+  soon?: true
 }
 
 export const PROVIDERS: Provider[] = [
@@ -30,6 +32,7 @@ export const PROVIDERS: Provider[] = [
   { id: 'outlook', name: 'Outlook / Hotmail', hint: 'Microsoft sign-in (Outlook.com, Hotmail, Live, Microsoft 365)' },
   {
     id: 'yahoo',
+    soon: true,
     name: 'Yahoo Mail',
     hint: 'App password',
     host: 'imap.mail.yahoo.com',
@@ -38,6 +41,7 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'icloud',
+    soon: true,
     name: 'iCloud Mail',
     hint: 'App-specific password',
     host: 'imap.mail.me.com',
@@ -46,6 +50,7 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'gmx',
+    soon: true,
     name: 'GMX',
     hint: 'Enable IMAP, then your password',
     host: 'imap.gmx.com',
@@ -53,6 +58,7 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'zoho',
+    soon: true,
     name: 'Zoho Mail',
     hint: 'App password',
     host: 'imap.zoho.com',
@@ -61,6 +67,7 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'fastmail',
+    soon: true,
     name: 'Fastmail',
     hint: 'App password',
     host: 'imap.fastmail.com',
@@ -69,6 +76,7 @@ export const PROVIDERS: Provider[] = [
   },
   {
     id: 'aol',
+    soon: true,
     name: 'AOL Mail',
     hint: 'App password',
     host: 'imap.aol.com',

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, FileUp, Lock, LogIn, Sparkles, Trash2 } from 'lucide-react'
-import { PROVIDERS, type Provider } from '../lib/providers'
+import { PROVIDERS, type Provider, type ProviderId } from '../lib/providers'
 import { Button, num } from './ui'
 import { InstallButton, LangSwitch } from './LangSwitch'
 import { useI18n } from '../i18n'
@@ -29,7 +29,7 @@ interface Props {
   onAccount: (a: AccountRef) => void
   onFiles: (files: File[]) => void
   onDemo: () => void
-  onProvider: (p: Provider) => void
+  onProvider: (p: Provider, appPassword?: boolean) => void
   progress: Progress | null
   error: string | null
 }
@@ -75,6 +75,31 @@ export function OpeningScreen({ label, progress, onCancel }: { label: string; pr
         </Button>
       )}
     </main>
+  )
+}
+
+const byId = (id: ProviderId) => PROVIDERS.find((p) => p.id === id)!
+
+function WayGroup({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <section className={open ? '' : 'mt-3'}>
+      <h2 className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
+        <span className={`size-2 rounded-full ${open ? 'bg-people' : 'border border-ink-3'}`} /> {title}
+      </h2>
+      <div className="grid gap-2">{children}</div>
+    </section>
+  )
+}
+
+function Way({ id, title, hint, onClick }: { id: ProviderId; title: string; hint: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="press flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-line bg-surface-2 px-2.5 py-2 text-start hover:border-ink-3">
+      <ProviderLogo id={id} />
+      <span className="min-w-0">
+        <span className="block text-[13.5px] font-semibold leading-tight">{title}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-2">{hint}</span>
+      </span>
+    </button>
   )
 }
 
@@ -176,31 +201,19 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                     <AccountList accounts={accounts} onPick={onAccount} />
                   </div>
                 )}
-                <p className="mb-3 text-[14px] font-semibold">{t.connectInbox}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {PROVIDERS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onProvider(p)}
-                      className="press flex min-h-[52px] items-center gap-2.5 rounded-2xl border border-line bg-surface-2 px-2.5 text-start hover:border-ink-3"
-                    >
-                      <ProviderLogo id={p.id} />
-                      <span className="min-w-0">
-                        <span className="block text-[13.5px] font-semibold leading-tight [overflow-wrap:anywhere]">{t.providerName[p.id] ?? p.name}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <p className="text-[14px] font-semibold">{t.connectInbox}</p>
+                <p className="mb-3 mt-1 text-[12.5px] leading-relaxed text-ink-2">{t.ways.note}</p>
 
-                <div className="my-4 flex items-center gap-3 text-[12px] text-ink-3">
-                  <span className="h-px flex-1 bg-line" /> {t.orFile} <span className="h-px flex-1 bg-line" />
-                </div>
+                <WayGroup title={t.ways.open} open>
+                  <Way id="outlook" title={byId('outlook').name} hint={t.ways.outlook} onClick={() => onProvider(byId('outlook'))} />
+                  <Way id="gmail" title={t.ways.gmailApp} hint={t.ways.gmailAppHint} onClick={() => onProvider(byId('gmail'), true)} />
+                  <Way id="other" title={t.providerName.other!} hint={t.ways.other} onClick={() => onProvider(byId('other'))} />
+                </WayGroup>
 
                 <button
                   type="button"
                   onClick={() => input.current?.click()}
-                  className="press flex w-full items-center gap-3 rounded-[20px] border-2 border-dashed border-line-strong bg-surface-2 px-4 py-4 text-start hover:border-accent"
+                  className="press mt-2 flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line-strong bg-surface-2 px-2.5 py-3 text-start hover:border-accent"
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-accent-ink shadow-card">
                     <FileUp size={20} />
@@ -223,7 +236,7 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                   }}
                 />
 
-                <details className="group mt-3 rounded-xl px-1 text-[13px] text-ink-2">
+                <details className="group mt-1 rounded-xl px-1 text-[13px] text-ink-2">
                   <summary className="flex min-h-10 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
                     <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.howMbox}
                   </summary>
@@ -240,7 +253,24 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
                   </ol>
                 </details>
 
-                <div className="mt-3 grid gap-2">
+                <WayGroup title={t.ways.testers}>
+                  <Way id="gmail" title={t.ways.google} hint={t.ways.googleHint} onClick={() => onProvider(byId('gmail'))} />
+                </WayGroup>
+
+                <WayGroup title={t.ways.soon}>
+                  <ul className="flex flex-wrap gap-x-4 gap-y-2.5 px-1 text-[12.5px] text-ink-2">
+                    {PROVIDERS.filter((p) => p.soon).map((p) => (
+                      <li key={p.id} className="flex items-center gap-2">
+                        <span className="opacity-70">
+                          <ProviderLogo id={p.id} size={24} />
+                        </span>
+                        {p.name}
+                      </li>
+                    ))}
+                  </ul>
+                </WayGroup>
+
+                <div className="mt-4 grid gap-2">
                   <Button variant="ghost" onClick={onDemo} className="border border-line">
                     <Sparkles size={16} className="text-accent" /> {t.demo}
                   </Button>

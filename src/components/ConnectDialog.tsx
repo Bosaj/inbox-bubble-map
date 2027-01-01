@@ -20,6 +20,8 @@ interface Props {
   /** Google sign-in goes through the server session (stays signed in). */
   staySignedIn?: boolean
   provider: Provider | null
+  /** Gmail: open on the app-password form instead of Google sign-in. */
+  startWithAppPassword?: boolean
   onClose: () => void
   onImap: (form: ImapForm) => void
   onGoogle?: (limit: number) => void
@@ -32,7 +34,7 @@ interface Props {
 
 const LIMITS = [500, 2000, 5000]
 
-export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogle, onMicrosoft, onMicrosoftHere, busy, error }: Props) {
+export function ConnectDialog({ staySignedIn, provider, startWithAppPassword = false, onClose, onImap, onGoogle, onMicrosoft, onMicrosoftHere, busy, error }: Props) {
   const { t, lang } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   const [email, setEmail] = useState('')
@@ -48,14 +50,15 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
     if (!d) return
     if (provider && !d.open) d.showModal()
     if (!provider && d.open) d.close()
+    // also when the dialog closes, so the password does not outlive the form
+    setPassword('')
+    setShow(false)
     if (provider) {
       setHost(provider.host ?? '')
       setMailbox(provider.mailboxes?.[0]?.value ?? 'INBOX')
-      setPassword('')
-      setShow(false)
-      setAppPassword(false)
+      setAppPassword(startWithAppPassword)
     }
-  }, [provider])
+  }, [provider, startWithAppPassword])
 
   if (!provider) return <dialog ref={ref} onClose={onClose} />
 
@@ -65,6 +68,11 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
   const name = t.providerName[provider.id] ?? provider.name
   const steps = t.providerSteps[provider.id]
   const showForm = provider.id !== 'outlook' && (!oauth || appPassword)
+  const link = (href: string, text: string) => (
+    <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-2">
+      {text}
+    </a>
+  )
 
   return (
     <dialog
@@ -80,9 +88,9 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
             <ProviderLogo id={provider.id} size={46} />
             <div>
               <h2 id="connect-title" className="text-[18px] font-semibold leading-tight">
-                {t.connect(name)}
+                {provider.id === 'gmail' && showForm ? t.ways.gmailApp : t.connect(name)}
               </h2>
-              <p className="text-[13px] text-ink-3">{t.providerHint[provider.id]}</p>
+              <p className="text-[13px] text-ink-3">{provider.id === 'gmail' && showForm ? t.ways.gmailAppHint : t.providerHint[provider.id]}</p>
             </div>
           </div>
           <button type="button" aria-label={t.close} onClick={onClose} disabled={locked} className="press grid size-11 shrink-0 place-items-center rounded-xl text-ink-2 hover:bg-surface-2">
@@ -163,10 +171,21 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              onImap({ host: host.trim(), email: email.trim(), password, mailbox, limit })
+              // Google shows its app passwords in groups of four; the spaces are not part of them
+              onImap({ host: host.trim(), email: email.trim(), password: provider.id === 'gmail' ? password.replace(/\s+/g, '') : password, mailbox, limit })
             }}
           >
-            {(steps || provider.appPasswordUrl) && (
+            {provider.id === 'gmail' && (
+              <div className="rounded-2xl bg-accent-soft p-3 text-[13px]">
+                <ol className="list-decimal space-y-1.5 ps-5">
+                  {t.gmailSteps.map((step, i) => (
+                    <li key={i}>{step(link)}</li>
+                  ))}
+                </ol>
+                <p className="mt-2.5 text-[12.5px] text-ink-2">{t.gmailSafety}</p>
+              </div>
+            )}
+            {provider.id !== 'gmail' && (steps || provider.appPasswordUrl) && (
               <div className="flex items-start gap-2.5 rounded-2xl bg-accent-soft p-3 text-[13px]">
                 <KeyRound size={16} className="mt-0.5 shrink-0 text-accent" />
                 <p>
@@ -196,7 +215,7 @@ export function ConnectDialog({ staySignedIn, provider, onClose, onImap, onGoogl
                 <input
                   type={show ? 'text' : 'password'}
                   required
-                  autoComplete="current-password"
+                  autoComplete="off"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="min-h-11 w-full rounded-xl border border-line-strong bg-surface-2 ps-3 pe-11 text-[14px] outline-none focus:border-accent"

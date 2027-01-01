@@ -13,7 +13,7 @@
 <p align="center">
   <img src="docs/clusters-unread.webp" alt="Clusters layout coloured by unread rate, with a pinned bubble" width="520" />
   &nbsp;
-  <img src="docs/connect.webp" alt="Connect Yahoo Mail with an app password" width="300" />
+  <img src="docs/connect.webp" alt="Connect Gmail with an app password" width="300" />
 </p>
 
 ---
@@ -38,13 +38,15 @@ Only three colours are used on purpose. In an all-pairs chart like this, three h
 |---|---|---|
 | **Gmail** | Google sign-in (`gmail.modify`) or an app password | map, read, archive, trash, spam, mark read, unsubscribe by email |
 | **Outlook / Hotmail / Microsoft 365** | Microsoft sign-in (`Mail.ReadWrite`) | map, read, archive, trash, junk, mark read |
-| **Yahoo, iCloud, AOL, GMX, Zoho, Fastmail, any IMAP** | app password through the relay | map, read, archive, trash, spam, mark read |
+| **Other (any IMAP server over SSL)** | app password through the relay | map, read, archive, trash, spam, mark read |
 | **Any export** | drop a `.mbox` (Google Takeout, Thunderbird, Apple Mail) or `.eml` | map only (read-only) |
 | **Demo** | fictional inbox | — |
 
 Outlook.com switched off IMAP app passwords in September 2024, which is why Outlook uses Microsoft sign-in.
 
-> **Google sign-in is limited for now.** `gmail.modify` is a restricted scope, and until Google verifies the app only invited test users can sign in with Google. Everyone else can connect Gmail with an app password.
+> **Coming soon:** Yahoo, iCloud, GMX, Zoho, Fastmail and AOL are listed without a button until each one has been tested with a real account. The relay itself is tested against GreenMail and Dovecot (`src/lib/imap.e2e.test.ts`).
+
+> **Google sign-in is limited for now.** `gmail.modify` is a restricted scope, and until Google verifies the app only invited test users can sign in with Google. Everyone else can connect Gmail with an app password, or open a Google Takeout export.
 
 ## Features
 
