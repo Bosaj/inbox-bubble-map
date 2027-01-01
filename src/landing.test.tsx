@@ -35,6 +35,18 @@ describe('landing page', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Français' }))
     expect(screen.getAllByRole('link', { name: 'Politique de confidentialité' })[1]).toHaveAttribute('href', '/privacy.html#fr')
     expect(screen.getAllByRole('link', { name: 'Mode d’emploi' })[0]).toHaveAttribute('href', '/guide.html#fr')
+    expect(screen.getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/privacy.html#fr-contact')
     expect(screen.getByRole('link', { name: 'Autres projets' })).toHaveAttribute('href', 'https://bosaj.vercel.app/')
+  })
+
+  it('switches between the light and the dark look before any mail is open', async () => {
+    render(<App />)
+    const button = screen.getByRole('button', { name: 'Toggle theme' })
+    await userEvent.click(button)
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await userEvent.click(button)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await userEvent.click(button)
+    expect(document.documentElement.dataset.theme).toBeUndefined()
   })
 })

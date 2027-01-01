@@ -1024,10 +1024,16 @@ export default function App() {
     )
   }
 
+  const themeButton = (
+    <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-10 max-lg:size-11 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
+      {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  )
   if (!messages) {
     return (
       <I18nContext.Provider value={i18n}>
         <ImportScreen
+          themeButton={themeButton}
           onFiles={onFiles}
           onDemo={openDemo}
           resume={
@@ -1126,11 +1132,6 @@ export default function App() {
     [t.stats.unsub, num(summary.unsubscribable)],
     [t.stats.unread, pct(summary.messages ? summary.unread / summary.messages : 0)],
   ]
-  const themeButton = (
-    <button type="button" onClick={cycleTheme} aria-label={t.theme} title={`${t.theme}: ${t.themeName[theme]}`} className="press grid size-10 max-lg:size-11 place-items-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink">
-      {theme === 'system' ? <SunMoon size={17} /> : theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}
-    </button>
-  )
   const status =
     syncing && !stream ? (
       <span role="status" className="inline-flex items-center gap-1.5 text-accent">
@@ -1148,11 +1149,11 @@ export default function App() {
     <I18nContext.Provider value={i18n}>
     <LogosContext.Provider value={logos}>
     <div className="aurora flex h-dvh flex-col overflow-hidden">
-      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 py-2 sm:px-6 lg:gap-y-3 lg:py-3">
+      <header className="glass relative z-20 flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 py-2 max-sm:gap-x-1.5 max-sm:px-3 sm:px-6 lg:gap-y-3 lg:py-3">
         <div className="flex min-w-0 items-center gap-3 max-sm:gap-2.5">
           <img src="/favicon.svg" alt="" className="size-9 rounded-xl max-sm:size-8" />
           <div className="min-w-0">
-            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px] max-sm:rtl:text-[16px]">
+            <p className="font-display text-[22px] leading-none max-sm:whitespace-nowrap max-sm:text-[19px] max-sm:rtl:text-[clamp(13px,4vw,16px)]">
               {t.brand.before}
               <em className="text-accent">{t.brand.em}</em>
               {t.brand.after}

@@ -26,6 +26,7 @@ export interface Resume {
 }
 
 interface Props {
+  themeButton?: ReactNode
   resume?: Resume | null
   /** Accounts kept on this device, to go back to. */
   accounts: AccountRef[]
@@ -106,7 +107,7 @@ function Way({ id, title, hint, onClick }: { id: ProviderId; title: string; hint
   )
 }
 
-export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onProvider, progress, error }: Props) {
+export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles, onDemo, onProvider, progress, error }: Props) {
   const { t, lang } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
@@ -131,6 +132,7 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
           {t.landing.guide}
         </a>
         <InstallButton />
+        {themeButton}
         <LangSwitch />
       </div>
       <main className="mx-auto grid min-h-[calc(100dvh-4.5rem)] max-w-5xl content-center gap-y-7 px-5 pb-10 pt-20 sm:pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-16 lg:pb-12">
@@ -151,8 +153,8 @@ export function ImportScreen({ resume, accounts, onAccount, onFiles, onDemo, onP
             {t.hero.after}
           </h1>
           <p className="mt-4 max-w-md text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{t.intro}</p>
-          <Button variant="ghost" onClick={onDemo} className="mt-5 border border-line-strong">
-            <Sparkles size={16} className="text-accent" /> {t.demo}
+          <Button variant="primary" onClick={onDemo} className="mt-5">
+            <Sparkles size={16} /> {t.demo}
           </Button>
           <ul className="mt-6 hidden space-y-2 text-[14px] text-ink-2 lg:block">
             <li className="flex items-center gap-2.5">
