@@ -17,6 +17,12 @@ Simple Icons licenses its files under CC0, not the trademarks they show ([discla
 
 To drop a mark, remove its line in `src/components/ProviderLogo.tsx`: the button falls back to a mail icon.
 
+## On the map
+
+- Companies show the icon of their own website, fetched through `/api/logo`, to say who wrote.
+- People show their initials and a badge for their mail provider. Gmail, Outlook (also Hotmail, Live and MSN), iCloud and Zoho get a plain envelope instead of their icon, for the reasons in the table above (`plainBadge` in `src/lib/display.ts`).
+- The companies of the demo inbox are made up. Their logos are drawn for this project (`src/lib/demo-logos.ts`).
+
 ## Sign in with Google
 
 `src/components/GoogleButton.tsx` follows the [branding guidelines](https://developers.google.com/identity/branding-guidelines) (light theme, pill shape). `src/assets/google-g.png` comes from Google's download bundle, unmodified. The label uses Google Sans Medium (OFL 1.1, bundled); Arabic letters fall back to IBM Plex Sans Arabic.

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState } from 'react'
 import type { Sender } from '../lib/aggregate'
-import { initials, logoDomain, logoUrl, providerDomain } from '../lib/display'
+import { Mail } from 'lucide-react'
+import { initials, logoDomain, logoUrl, plainBadge, providerDomain } from '../lib/display'
 import { CATEGORY_META } from './ui'
 
 /** Whether logos are switched on under Display. */
@@ -20,7 +21,12 @@ export function SenderAvatar({ sender: s, size = 36 }: { sender: Sender; size?: 
       {domain && state[domain] !== 'failed' && (
         <img src={logoUrl(domain)} alt="" loading="lazy" decoding="async" onLoad={() => mark(domain, 'ok')} onError={() => mark(domain, 'failed')} className="absolute inset-0 m-auto rounded-[22%] object-contain" style={{ width: size * 0.68, height: size * 0.68 }} />
       )}
-      {provider && state[provider] !== 'failed' && (
+      {provider && plainBadge(provider) && (
+        <span className="absolute -bottom-1 -end-1 grid place-items-center rounded-full bg-[var(--plate)] text-neutral-600 shadow-card" style={{ width: badge, height: badge }}>
+          <Mail style={{ width: badge * 0.66, height: badge * 0.66 }} />
+        </span>
+      )}
+      {provider && !plainBadge(provider) && state[provider] !== 'failed' && (
         <span className={`absolute -bottom-1 -end-1 grid place-items-center rounded-full bg-[var(--plate)] ${state[provider] === 'ok' ? 'shadow-card' : 'opacity-0'}`} style={{ width: badge, height: badge }}>
           <img src={logoUrl(provider)} alt="" loading="lazy" decoding="async" onLoad={() => mark(provider, 'ok')} onError={() => mark(provider, 'failed')} className="object-contain" style={{ width: badge * 0.72, height: badge * 0.72 }} />
         </span>
