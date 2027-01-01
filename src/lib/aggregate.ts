@@ -1,4 +1,5 @@
 import { domainOf, isPersonalMail, rootDomain, type MessageMeta } from './headers'
+import { topicOf, topicsOf, type Topic } from './topics'
 
 /** Three groups only: the bubble map is an all-pairs chart, and only three hues stay distinguishable for every reader. */
 export type Category = 'bulk' | 'automated' | 'people'
@@ -16,6 +17,7 @@ export interface Sender {
   first: number
   last: number
   category: Category
+  topics: Topic[] // what this sender mostly writes about, most common first
   unsubHttp?: string
   unsubMailto?: string
   oneClick: boolean
@@ -104,7 +106,7 @@ export function inRange<T extends { date: number }>(messages: T[], days: number 
  * Personal freemail addresses (gmail.com …) are always grouped per person.
  */
 export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'): Sender[] {
-  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number>; httpAt: number; mailtoAt: number }>()
+  const map = new Map<string, Sender & { tabs: Map<string, number>; cats: Record<Category, number>; about: Partial<Record<Topic, number>>; httpAt: number; mailtoAt: number }>()
   for (const m of messages) {
     const domain = domainOf(m.fromEmail)
     const root = rootDomain(domain)
@@ -122,11 +124,13 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
         first: Infinity,
         last: 0,
         category: 'people',
+        topics: [],
         oneClick: false,
         subjects: [],
         months: {},
         tabs: new Map(),
         cats: { bulk: 0, automated: 0, people: 0 },
+        about: {},
         httpAt: -1,
         mailtoAt: -1,
       }
@@ -156,19 +160,22 @@ export function aggregate(messages: MessageMeta[], groupBy: GroupBy = 'domain'):
       s.mailtoAt = m.date
       s.unsubMailto = m.unsubMailto
     }
-    s.cats[categorize(m)]++
+    const cat = categorize(m)
+    s.cats[cat]++
+    const topic = topicOf(m, cat === 'people')
+    if (topic) s.about[topic] = (s.about[topic] ?? 0) + 1
     const tab = gmailTab(m.labels)
     if (tab) s.tabs.set(tab, (s.tabs.get(tab) ?? 0) + 1)
   }
 
   return [...map.values()]
-    .map(({ tabs, cats, httpAt: _http, mailtoAt: _mailto, ...s }) => {
+    .map(({ tabs, cats, about, httpAt: _http, mailtoAt: _mailto, ...s }) => {
       // the dominant category wins; ties go to the more "cleanable" one
       const category = (Object.keys(cats) as Category[]).sort((a, b) => cats[b] - cats[a] || RANK[b] - RANK[a])[0]!
       const gmailCategory = [...tabs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
       const isOrg = s.key === s.domain && !isPersonalMail(s.domain)
       const label = s.label || (isOrg ? prettyBrand(s.domain) : s.emails[0]!)
-      return { ...s, label, category, gmailCategory, first: s.first === Infinity ? 0 : s.first }
+      return { ...s, label, category, topics: topicsOf(about, s.count), gmailCategory, first: s.first === Infinity ? 0 : s.first }
     })
     .sort((a, b) => b.count - a.count)
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { Category } from './lib/aggregate'
+import type { Topic } from './lib/topics'
 import type { ProviderId } from './lib/providers'
 import type { MailAction } from './lib/mailbox'
 
@@ -52,6 +53,15 @@ const en = {
   timeRange: 'Time range',
   ranges: { 30: '30 days', 90: '90 days', 365: '1 year', all: 'All' } as Record<string, string>,
   typeFilter: 'Filter by type (legend)',
+  topicFilter: 'Filter by topic',
+  topic: {
+    shopping: { label: 'Shopping', hint: 'Orders, deliveries and offers' },
+    finance: { label: 'Finance', hint: 'Banks, bills and payments' },
+    travel: { label: 'Travel', hint: 'Flights, trips, rides and stays' },
+    work: { label: 'Work', hint: 'Work tools, colleagues and school' },
+    social: { label: 'Social', hint: 'Social networks and communities' },
+    security: { label: 'Security', hint: 'Codes, sign-ins and password changes' },
+  } as Record<Topic, { label: string; hint: string }>,
   filters: 'Filters',
   display: 'Display',
   select: 'Select',
@@ -503,6 +513,15 @@ const fr: Strings = {
   timeRange: 'Période',
   ranges: { 30: '30 jours', 90: '90 jours', 365: '1 an', all: 'Tout' },
   typeFilter: 'Filtrer par type (légende)',
+  topicFilter: 'Filtrer par sujet',
+  topic: {
+    shopping: { label: 'Achats', hint: 'Commandes, livraisons et offres' },
+    finance: { label: 'Finances', hint: 'Banques, factures et paiements' },
+    travel: { label: 'Voyages', hint: 'Vols, trajets, courses et séjours' },
+    work: { label: 'Travail', hint: 'Outils, collègues et études' },
+    social: { label: 'Réseaux', hint: 'Réseaux sociaux et communautés' },
+    security: { label: 'Sécurité', hint: 'Codes, connexions et mots de passe' },
+  },
   filters: 'Filtres',
   display: 'Affichage',
   select: 'Sélection',
@@ -931,6 +950,15 @@ const arS: Strings = {
   timeRange: 'المدة',
   ranges: { 30: '30 يومًا', 90: '90 يومًا', 365: 'سنة', all: 'الكل' },
   typeFilter: 'التصفية حسب النوع (مفتاح الألوان)',
+  topicFilter: 'التصفية حسب الموضوع',
+  topic: {
+    shopping: { label: 'تسوق', hint: 'الطلبات والتوصيل والعروض' },
+    finance: { label: 'مالية', hint: 'البنوك والفواتير والمدفوعات' },
+    travel: { label: 'سفر', hint: 'الرحلات والتنقل والإقامة' },
+    work: { label: 'عمل', hint: 'أدوات العمل والزملاء والدراسة' },
+    social: { label: 'تواصل', hint: 'الشبكات الاجتماعية والمجتمعات' },
+    security: { label: 'أمان', hint: 'الرموز وتسجيل الدخول وكلمات المرور' },
+  },
   filters: 'الفلاتر',
   display: 'العرض',
   select: 'التحديد',

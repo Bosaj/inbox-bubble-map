@@ -80,6 +80,7 @@ export function SenderDetail({ sender: s, inCleanup, onToggleCleanup, onCleaned,
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-ink-2">
             <Dot category={s.category} size={8} /> {t.cat[s.category].label}
+            {s.topics.length > 0 && <span>· {s.topics.map((x) => t.topic[x].label).join(', ')}</span>}
             {s.gmailCategory && <span className="text-ink-3">· {t.gmailTabIs(s.gmailCategory)}</span>}
           </p>
         </div>

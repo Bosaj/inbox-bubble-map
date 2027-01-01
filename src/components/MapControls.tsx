@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, BoxSelect, Check, CircleCheckBig, ListPlus, MailCheck, MousePointer2, PinOff, Sparkles, Trash2, X } from 'lucide-react'
+import { Archive, BoxSelect, Briefcase, Check, CircleCheckBig, CreditCard, ListPlus, MailCheck, MousePointer2, PinOff, Plane, ShieldAlert, ShoppingBag, Sparkles, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import type { Category } from '../lib/aggregate'
+import { TOPICS, type Topic } from '../lib/topics'
 import { type ColorBy, type Filters, type LayoutMode, type SelectPreset } from '../lib/display'
 import { CloseButton, COMPACT, Dot, useMedia } from './ui'
 import { useI18n } from '../i18n'
@@ -62,6 +63,36 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+const TOPIC_ICON: Record<Topic, LucideIcon> = { shopping: ShoppingBag, finance: CreditCard, travel: Plane, work: Briefcase, social: Users, security: ShieldAlert }
+
+/** One topic at a time: pressing the chosen one again shows everybody. Topics nobody writes about are left out. */
+export function TopicControl({ counts, value, onChange, dense, className = '' }: { dense?: boolean; counts: Record<Topic, number>; value: Topic | null; onChange: (t: Topic | null) => void; className?: string }) {
+  const { t } = useI18n()
+  const present = TOPICS.filter((x) => counts[x] > 0 || x === value)
+  if (!present.length) return null
+  return (
+    <div role="group" aria-label={t.topicFilter} className={`flex gap-1.5 ${className}`}>
+      {present.map((x) => {
+        const Icon = TOPIC_ICON[x]
+        const on = value === x
+        return (
+          <button
+            key={x}
+            type="button"
+            aria-pressed={on}
+            title={t.topic[x].hint}
+            onClick={() => onChange(on ? null : x)}
+            className={`press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink'}`}
+          >
+            <Icon size={15} className={on ? 'text-accent' : ''} /> <span className={dense && !on ? 'max-xl:sr-only' : ''}>{t.topic[x].label}</span>
+            <span className="tabular text-ink-3">{counts[x]}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
