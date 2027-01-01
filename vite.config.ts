@@ -75,7 +75,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // redirect.html has its own headers, so it must never come from the cache; og.png is for link previews only
         // Every file here is one request per visitor and deployment: icons and rarely used alphabets load when they are needed.
-        globIgnores: ['redirect.html', 'og.png', 'privacy.html', 'guide.html', 'page.css', 'pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png', 'assets/redirect-*.js', 'assets/*-{cyrillic,cyrillic-ext,vietnamese,latin-ext}-*.woff2'],
+        globIgnores: ['redirect.html', 'og.png', 'privacy.html', 'terms.html', 'guide.html', 'page.css', 'pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png', 'assets/redirect-*.js', 'assets/*-{cyrillic,cyrillic-ext,vietnamese,latin-ext}-*.woff2'],
         // The page itself comes from the network, so a new deployment shows on the next load.
         // The stored copy answers only when the network is down or takes longer than 3 seconds.
         navigateFallback: null,
