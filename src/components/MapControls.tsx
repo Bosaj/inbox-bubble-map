@@ -88,7 +88,7 @@ export function TopicControl({ counts, value, onChange, dense, className = '' }:
             onClick={() => onChange(on ? null : x)}
             className={`press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink'}`}
           >
-            <Icon size={15} className={on ? 'text-accent' : ''} /> <span className={dense && !on ? 'max-[1439px]:sr-only' : ''}>{t.topic[x].label}</span>
+            <Icon size={15} className={on ? 'text-accent' : ''} /> <span className={dense && !on ? 'max-2xl:sr-only' : ''}>{t.topic[x].label}</span>
             <span className="tabular text-ink-3">{counts[x]}</span>
           </button>
         )
