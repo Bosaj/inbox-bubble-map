@@ -8,7 +8,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The start page explains how the app works, shows the demo map live, says what happens to your mail in plain words, and links to the author's other projects.
 - The demo has its own link to share, `/?demo&lang=en` (or `fr`, `ar`). It opens without signing in.
 - A *How to use* page (`/guide.html`) with short steps and screenshots in English, French and Arabic.
-- Terms of use (`/terms.html`), and a privacy policy that starts with a short summary, lists every cookie and says how to delete your data. Both are drafts, in English, French and Arabic.
+- Terms of use (`/terms.html`), and a privacy policy that starts with a short summary, lists every cookie and says how to delete your data. Both are drafts, in English, French and Arabic, and follow Moroccan law (law 09-08 for personal data).
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
