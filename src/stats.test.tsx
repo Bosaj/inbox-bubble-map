@@ -9,7 +9,7 @@ beforeEach(() => localStorage.clear())
 describe('anonymous counts', () => {
   const nav = (x: object) => x as Navigator
   it('only run on the public site, and not when the browser asks for privacy', () => {
-    const site = 'inbox-bubble-map.vercel.app'
+    const site = 'inboxbubble.vercel.app'
     expect(stats.mayCount(site, nav({ doNotTrack: null }))).toBe(true)
     expect(stats.mayCount('localhost', nav({}))).toBe(false)
     expect(stats.mayCount('inbox-bubble-map-git-x.vercel.app', nav({}))).toBe(false)
@@ -18,7 +18,7 @@ describe('anonymous counts', () => {
   })
 
   it('never pass on the real address', () => {
-    expect(stats.scrub({ type: 'pageview', url: 'https://inbox-bubble-map.vercel.app/?auth=google&x=me@example.com#y' }, 'map')).toEqual({ type: 'pageview', url: 'https://inbox-bubble-map.vercel.app/map' })
+    expect(stats.scrub({ type: 'pageview', url: 'https://inboxbubble.vercel.app/?auth=google&x=me@example.com#y' }, 'map')).toEqual({ type: 'pageview', url: 'https://inboxbubble.vercel.app/map' })
   })
 
   it('count the start page and the demo once each', async () => {
