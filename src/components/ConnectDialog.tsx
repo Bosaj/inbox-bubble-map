@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ExternalLink, Eye, EyeOff, FlaskConical, KeyRound, Lock, ShieldCheck, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, Eye, EyeOff, FlaskConical, KeyRound, Lock, X } from 'lucide-react'
 import type { Provider } from '../lib/providers'
 import { Button } from './ui'
 import { useI18n } from '../i18n'
 import { GoogleButton } from './GoogleButton'
+import { MicrosoftButton } from './MicrosoftButton'
 import { ProviderLogo } from './ProviderLogo'
 import { GMAIL_SCOPE } from '../lib/gmail'
 import { MS_SCOPES } from '../lib/outlook'
@@ -119,9 +120,7 @@ export function ConnectDialog({ staySignedIn, provider, startWithAppPassword = f
             {provider.id === 'gmail' ? (
               <GoogleButton label={t.signInWith('Google')} disabled={busy} onClick={() => oauth(limit)} />
             ) : (
-              <Button variant="primary" className="w-full" disabled={busy} onClick={() => oauth(limit)}>
-                <ShieldCheck size={16} /> {t.signInWith('Microsoft')}
-              </Button>
+              <MicrosoftButton label={t.signInWith('Microsoft')} disabled={busy} onClick={() => oauth(limit)} />
             )}
             {onMicrosoftHere && (
               <div role="status" className="rounded-2xl bg-accent-soft p-3 text-[13px]">

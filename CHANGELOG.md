@@ -24,6 +24,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Buttons in the desktop toolbar and panels are at least 40 pixels high.
 
 ### Fixed
+- The start page shows the official *Sign in with Google* and *Sign in with Microsoft* buttons. Google's was a plain envelope there, and Microsoft's had the app's own colours in the connect dialog.
 - The map saved as a picture had empty circles where the logos were.
 - Ring labels on the map (last 7 days, last 30 days…) were hidden behind bubbles. They now move to a free spot on their ring.
 - **IMAP actions could reach other senders' mail.** IMAP servers match `FROM` as a substring, so cleaning up `an@example.com` also moved mail from `dan@example.com`. The relay now checks the exact address before listing or moving a message.
