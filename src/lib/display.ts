@@ -1,5 +1,6 @@
 import type { Category, Sender } from './aggregate'
 import { isPersonalMail, rootDomain } from './headers'
+import { demoLogo } from './demo-logos'
 import type { Topic } from './topics'
 
 export type ColorBy = 'type' | 'unread' | 'recency' | 'unsub'
@@ -36,24 +37,31 @@ export function fillFor(s: Sender, by: ColorBy, ctx: { now: number; maxDays: num
 
 const RESERVED_TLD = /\.(example|test|invalid|localhost|local)$/
 
-/** Domain to fetch a company logo for, or null (personal mail, fictional demo domains). */
+/** Domain to show a company logo for, or null (personal mail, reserved domains that are not in the demo). */
 export function logoDomain(s: Sender): string | null {
   const d = s.domain.toLowerCase()
-  if (isPersonalMail(d) || RESERVED_TLD.test(d) || !d.includes('.')) return null
+  if (isPersonalMail(d) || !d.includes('.')) return null
+  if (RESERVED_TLD.test(d)) return demoLogo(rootDomain(d)) ? d : null
   return d
 }
 
 /** Mail provider of a personal address, for the small badge next to the initials; null for companies. */
 export function providerDomain(s: Sender): string | null {
   const root = rootDomain(s.domain.toLowerCase())
-  return isPersonalMail(root) ? root.replace(/^googlemail\./, 'gmail.') : null
+  return isPersonalMail(root) && !RESERVED_TLD.test(root) ? root.replace(/^googlemail\./, 'gmail.') : null
 }
+
+/**
+ * Google, Microsoft, Apple and Zoho allow their product icons only with approval (docs/BRAND-ASSETS.md),
+ * so these providers get a plain envelope as their badge.
+ */
+export const plainBadge = (provider: string): boolean => /^(gmail|outlook|hotmail|live|msn|icloud|me|mac|zohomail)\./.test(provider)
 
 /**
  * Always our own proxy, so the visitor's browser never tells an icon service who writes to them.
  * news.shop.com and mail.shop.com share one logo and one request.
  */
-export const logoUrl = (domain: string) => `/api/logo?d=${encodeURIComponent(rootDomain(domain))}`
+export const logoUrl = (domain: string) => demoLogo(rootDomain(domain)) ?? `/api/logo?d=${encodeURIComponent(rootDomain(domain))}`
 
 export function initials(label: string): string {
   const words = label

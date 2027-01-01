@@ -5,7 +5,8 @@
  * in this tab's memory.
  */
 import type { Lang } from '../i18n'
-import type { MessageMeta } from './headers'
+import { domainOf, isPersonalMail, type MessageMeta } from './headers'
+import { topicOf, type Topic } from './topics'
 
 export type MailAction = 'read' | 'unread' | 'archive' | 'trash' | 'spam'
 export type MailKind = 'gmail' | 'outlook' | 'imap' | 'demo'
@@ -145,21 +146,54 @@ export async function cleanSender(mb: Mailbox, emails: string[], action: MailAct
 
 /* ---------- demo mailbox: generated mail, actions simulated in memory ---------- */
 
-const DEMO_TEXT: Record<Lang, { body: string[]; note: (from: string) => string; blocked: string; view: string }> = {
+/** An opening line that fits the message: by topic, else a friend or a newsletter. */
+const demoLine = (m: MessageMeta, lang: Lang): string => {
+  const person = !m.bulk && isPersonalMail(domainOf(m.fromEmail))
+  return DEMO_TEXT[lang].body[person ? 'people' : (topicOf(m, false) ?? (m.bulk ? 'news' : 'work'))]
+}
+
+const DEMO_TEXT: Record<Lang, { body: Record<Topic | 'people' | 'news', string>; note: (from: string) => string; blocked: string; view: string }> = {
   en: {
-    body: ['Here is what is new this week, picked for you.', 'Your weekly summary is ready. Three stories you might like, and one deal that ends tonight.', 'We thought you would enjoy these. Tap through to see the full selection.'],
+    body: {
+      shopping: 'Thank you for shopping with us. Everything you need is below, and returns are free for 14 days.',
+      finance: 'You can find the details in your account. We never ask for your code by e-mail or phone.',
+      travel: 'Here are your times and references. Please arrive a little early, and keep this message with you.',
+      work: 'Here is a short summary. Open it to see the full details and to reply.',
+      social: 'See what people are saying, and answer when you have a moment.',
+      security: 'If this was you, there is nothing to do. If not, change your password now.',
+      people: 'Hi! Tell me what you think when you have a minute. See you soon.',
+      news: 'Good morning. Here is what we picked for you this week, in five minutes of reading.',
+    },
     note: (from) => `This is a demo message from ${from}. Nothing here is real.`,
     blocked: '(remote image blocked)',
     view: 'View in browser',
   },
   fr: {
-    body: ['Voici les nouveautés de la semaine, choisies pour vous.', 'Votre résumé de la semaine est prêt : trois articles à lire et une offre qui se termine ce soir.', 'Nous avons pensé que cela vous plairait. Découvrez toute la sélection.'],
+    body: {
+      shopping: 'Merci pour votre confiance. Tout est détaillé ci-dessous, et les retours sont gratuits pendant 14 jours.',
+      finance: 'Les détails sont dans votre espace client. Nous ne demandons jamais votre code par e-mail ou par téléphone.',
+      travel: 'Voici vos horaires et vos références. Arrivez un peu en avance et gardez ce message sur vous.',
+      work: 'Voici un court résumé. Ouvrez-le pour voir les détails et répondre.',
+      social: 'Découvrez ce qui se dit et répondez quand vous avez un moment.',
+      security: 'Si c’était vous, il n’y a rien à faire. Sinon, changez votre mot de passe maintenant.',
+      people: 'Salut ! Dis-moi ce que tu en penses quand tu as une minute. À bientôt.',
+      news: 'Bonjour. Voici notre sélection de la semaine, en cinq minutes de lecture.',
+    },
     note: (from) => `Ceci est un message de démonstration de ${from}. Rien ici n’est réel.`,
     blocked: '(image distante bloquée)',
     view: 'Voir dans le navigateur',
   },
   ar: {
-    body: ['إليك جديد هذا الأسبوع، اخترناه لك.', 'ملخصك الأسبوعي جاهز: ثلاث مقالات قد تعجبك وعرض ينتهي الليلة.', 'ظننا أن هذه ستعجبك. اطّلع على المجموعة الكاملة.'],
+    body: {
+      shopping: 'شكرًا لتسوقك معنا. كل التفاصيل أدناه، والإرجاع مجاني خلال 14 يومًا.',
+      finance: 'تجد التفاصيل في حسابك. لا نطلب رمزك أبدًا عبر البريد أو الهاتف.',
+      travel: 'إليك المواعيد والأرقام المرجعية. احضر مبكرًا قليلًا واحتفظ بهذه الرسالة معك.',
+      work: 'إليك ملخصًا قصيرًا. افتحه لترى التفاصيل كاملة ولتردّ.',
+      social: 'اطّلع على ما يقوله الآخرون، وردّ عندما يتاح لك الوقت.',
+      security: 'إن كنت أنت، فلا داعي لأي إجراء. وإلا فغيّر كلمة المرور الآن.',
+      people: 'مرحبًا! أخبرني برأيك عندما تجد دقيقة. أراك قريبًا.',
+      news: 'صباح الخير. إليك ما اخترناه لك هذا الأسبوع في خمس دقائق من القراءة.',
+    },
     note: (from) => `هذه رسالة تجريبية من ${from}. لا شيء هنا حقيقي.`,
     blocked: '(حُجبت صورة خارجية)',
     view: 'عرض في المتصفح',
@@ -184,13 +218,13 @@ export function demoMailbox(getMessages: () => MessageMeta[], getLang: () => Lan
       const all = itemsFor(emails)
       return {
         total: all.length,
-        items: all.slice(0, limit).map(({ m, id }, i) => ({
+        items: all.slice(0, limit).map(({ m, id }) => ({
           id,
           subject: m.subject,
           from: m.fromName ? `${m.fromName} <${m.fromEmail}>` : m.fromEmail,
           date: m.date,
           unread: m.labels.includes('unread') && !read.has(id),
-          snippet: DEMO_TEXT[getLang()].body[i % 3],
+          snippet: demoLine(m, getLang()),
         })),
       }
     },
@@ -202,8 +236,7 @@ export function demoMailbox(getMessages: () => MessageMeta[], getLang: () => Lan
     async body(id) {
       await wait(200)
       const all = getMessages()
-      const i = all.findIndex((x, k) => (x.id ?? `demo-${k}`) === id)
-      const m = all[i]
+      const m = all.find((x, k) => (x.id ?? `demo-${k}`) === id)
       if (!m) return { text: '' }
       const lang = getLang()
       const text = DEMO_TEXT[lang]
@@ -212,7 +245,7 @@ export function demoMailbox(getMessages: () => MessageMeta[], getLang: () => Lan
         from: m.fromName ? `${m.fromName} <${m.fromEmail}>` : m.fromEmail,
         to: 'you@example.com',
         date: m.date,
-        html: `<div dir="${lang === 'ar' ? 'rtl' : 'ltr'}" style="max-width:560px;margin:auto"><h2 style="font-family:Georgia,serif">${m.subject.replace(/</g, '&lt;')}</h2><p>${text.body[i % 3]}</p><p><img src="https://tracker.example/pixel.gif" alt="${text.blocked}" width="1" height="1">${text.note(`<b>${(m.fromName || m.fromEmail).replace(/</g, '&lt;')}</b>`)}</p><p><a href="https://example.com/">${text.view}</a></p></div>`,
+        html: `<div dir="${lang === 'ar' ? 'rtl' : 'ltr'}" style="max-width:560px;margin:auto"><h2 style="font-family:Georgia,serif">${m.subject.replace(/</g, '&lt;')}</h2><p>${demoLine(m, lang)}</p><p><img src="https://tracker.example/pixel.gif" alt="${text.blocked}" width="1" height="1">${text.note(`<b>${(m.fromName || m.fromEmail).replace(/</g, '&lt;')}</b>`)}</p><p><a href="https://example.com/">${text.view}</a></p></div>`,
       }
     },
     async act(ids, action, onProgress) {

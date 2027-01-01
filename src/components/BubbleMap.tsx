@@ -6,7 +6,7 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
 import { applyForces, centerNode, CENTER_ID, labelAngle, makeBubble, makeScale, SECTOR, type Bubble, type LabelBox } from '../lib/layout'
-import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
+import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, plainBadge, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
 import { ago, Dot, num, pct, PHONE, useMedia } from './ui'
 import { useI18n } from '../i18n'
 
@@ -516,7 +516,13 @@ export function BubbleMap(props: Props) {
                             {initials(s.label)}
                           </text>
                         )}
-                        {provider && logoState[provider] !== 'failed' && (
+                        {provider && plainBadge(provider) && (
+                          <g transform={`translate(${pr * 0.72} ${pr * 0.72})`}>
+                            <circle r={pr * 0.4} fill="var(--plate)" stroke="rgb(0 0 0 / 0.12)" strokeWidth={1 / t.k} />
+                            <path transform={`scale(${pr * 0.027})`} d="M-9 -6.5h18v13h-18zM-8.5 -6l8.5 7 8.5 -7" fill="none" stroke="#525252" strokeWidth={2} strokeLinejoin="round" />
+                          </g>
+                        )}
+                        {provider && !plainBadge(provider) && logoState[provider] !== 'failed' && (
                           <g transform={`translate(${pr * 0.72} ${pr * 0.72})`} opacity={logoState[provider] === 'ok' ? 1 : 0}>
                             <circle r={pr * 0.4} fill="var(--plate)" stroke="rgb(0 0 0 / 0.12)" strokeWidth={1 / t.k} />
                             <image href={logoUrl(provider)} x={-pr * 0.27} y={-pr * 0.27} width={pr * 0.54} height={pr * 0.54} onLoad={() => mark(provider, 'ok')} onError={() => mark(provider, 'failed')} />

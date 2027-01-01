@@ -85,7 +85,7 @@ export function rootDomain(domain: string): string {
 
 // Mail providers where an address belongs to a person, not to the company that runs the domain.
 const PERSONAL_BRAND = /^(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|aol|gmx|icloud|yandex|protonmail)\.[a-z]{2,3}(\.[a-z]{2})?$/
-const PERSONAL_DOMAIN = new Set(['me.com', 'mac.com', 'proton.me', 'pm.me', 'mail.com', 'mail.ru', 'web.de', 't-online.de', 'zohomail.com', 'fastmail.com', 'tutanota.com', 'hey.com', 'orange.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'wanadoo.fr', 'menara.ma', 'qq.com', '163.com'])
+const PERSONAL_DOMAIN = new Set(['me.com', 'mac.com', 'proton.me', 'pm.me', 'mail.com', 'mail.ru', 'web.de', 't-online.de', 'zohomail.com', 'fastmail.com', 'tutanota.com', 'hey.com', 'orange.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'wanadoo.fr', 'menara.ma', 'qq.com', '163.com', 'postbox.example' /* the demo's provider */])
 
 export function isPersonalMail(domain: string): boolean {
   const root = rootDomain(domain.toLowerCase())

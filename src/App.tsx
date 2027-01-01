@@ -1288,8 +1288,8 @@ export default function App() {
         {!compact && typeControl}
 
         {/* on a desktop the topics fill the free space in front of the buttons */}
-        <div className="flex min-w-0 items-center gap-2 max-md:contents max-lg:ms-auto lg:flex-1 lg:basis-[1180px]">
-          {!compact && topicControl('me-auto min-w-0 overflow-x-auto [scrollbar-width:none]')}
+        <div className="flex min-w-0 items-center gap-2 max-md:contents max-lg:ms-auto lg:flex-1 lg:basis-[1180px] lg:max-xl:flex-wrap">
+          {!compact && topicControl('me-auto min-w-0 overflow-x-auto [scrollbar-width:none] max-xl:basis-full')}
           <div className="ms-auto flex shrink-0 items-center gap-2 max-md:contents">
           <div className="relative max-md:order-2 max-md:flex-1">
             <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">

@@ -34,7 +34,7 @@ describe('colour classes', () => {
 describe('logos and monograms', () => {
   it('only asks for logos of real company domains', () => {
     expect(logoDomain({ ...senders[0]!, domain: 'github.com', category: 'automated' })).toBe('github.com')
-    expect(logoDomain({ ...senders[0]!, domain: 'soukdeals.example' })).toBeNull()
+    expect(logoDomain({ ...senders[0]!, domain: 'unknown.example' })).toBeNull()
     expect(logoDomain({ ...senders[0]!, domain: 'gmail.com', category: 'automated' })).toBeNull()
     // a person writing from a company address still shows the company
     expect(logoDomain({ ...senders[0]!, domain: 'github.com', category: 'people' })).toBe('github.com')

@@ -1,3 +1,21 @@
+/** The logo as a data: URL, or null when it cannot be read. */
+async function inline(href: string): Promise<string | null> {
+  if (href.startsWith('data:')) return href
+  try {
+    const res = await fetch(href)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    return await new Promise((ok) => {
+      const reader = new FileReader()
+      reader.onload = () => ok(String(reader.result))
+      reader.onerror = () => ok(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
 /** Render the live SVG map to a PNG, resolving CSS variables so the image matches the screen. */
 export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
   const clone = svg.cloneNode(true) as SVGSVGElement
@@ -21,8 +39,17 @@ export async function svgToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
     }
     c.removeAttribute('class') // no animations in the snapshot
     c.removeAttribute('style')
-    if (el.tagName === 'image') c.remove() // cross-origin icons would taint the canvas
   })
+  // a picture inside an SVG picture is not loaded, so the logos travel inside it
+  await Promise.all(
+    copy
+      .filter((el) => el.tagName === 'image')
+      .map(async (el) => {
+        const href = await inline(el.getAttribute('href') ?? '')
+        if (href) el.setAttribute('href', href)
+        else el.remove()
+      }),
+  )
   const box = svg.viewBox.baseVal
   const size = 1200
   clone.setAttribute('width', String(size))

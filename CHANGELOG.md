@@ -14,6 +14,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- The demo inbox is believable: each made-up company has its own logo and its own subjects, in the three languages. Its people no longer use addresses at real mail providers.
+- People with a Gmail, Outlook or iCloud address get a plain envelope as their badge on the map, because those companies allow their icons only with approval.
 - The start page says who can use each way in: Outlook, Gmail with an app password, other IMAP mailboxes and Google Takeout exports are open to everyone; Google sign-in is for invited testers for now. Yahoo, iCloud, GMX, Zoho, Fastmail and AOL are marked *Coming soon*, without a button, until each is tested with a real account.
 - Connecting Gmail with an app password now lists the steps. The password is wiped from the form when the dialog closes, and the browser is asked not to save it.
 - Logos stay 30 days in the browser (they were asked for again every day), and all addresses of one company share one logo request.
@@ -22,6 +24,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Buttons in the desktop toolbar and panels are at least 40 pixels high.
 
 ### Fixed
+- The map saved as a picture had empty circles where the logos were.
 - Ring labels on the map (last 7 days, last 30 days…) were hidden behind bubbles. They now move to a free spot on their ring.
 - **IMAP actions could reach other senders' mail.** IMAP servers match `FROM` as a substring, so cleaning up `an@example.com` also moved mail from `dan@example.com`. The relay now checks the exact address before listing or moving a message.
 - **Cleaned-up Outlook senders came back.** Microsoft Graph lists the whole mailbox, Deleted Items included. Deleted, junk, sent, draft and outbox mail no longer counts on the map, in the sender's list or in bulk actions.

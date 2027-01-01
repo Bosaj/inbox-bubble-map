@@ -65,8 +65,8 @@ describe('demo inbox', () => {
     await userEvent.click(screen.getByRole('button', { name: /Explore a demo inbox/ }))
     await userEvent.click(screen.getAllByRole('button', { name: /Souk Deals/ })[0]!)
     await userEvent.click(screen.getByRole('radio', { name: 'Français' }))
-    await waitFor(() => expect(screen.getAllByText(/Vente flash du week-end|Votre offre réservée aux membres/).length).toBeGreaterThan(0))
-    expect(screen.queryByText(/Weekend flash sale|Your exclusive member offer/)).toBeNull()
+    await waitFor(() => expect(screen.getAllByText(/Soldes du week-end|Livraison gratuite jusqu/).length).toBeGreaterThan(0))
+    expect(screen.queryByText(/Weekend sale|Free delivery ends/)).toBeNull()
   })
 })
 
