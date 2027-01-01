@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BoxSelect, ChevronDown, Download, Ellipsis, FileCode2, Filter, Image as ImageIcon, Link2, Map as MapIcon, Moon, Palette, RotateCcw, Search, Sheet, SlidersHorizontal, Sun, SunMoon, Table2, Target, Undo2, X } from 'lucide-react'
 import { activeFilterCount, NO_FILTERS, passes, selectPreset, type ColorBy, type Filters, type LayoutMode } from './lib/display'
-import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu } from './components/MapControls'
+import { DisplayMenu, FiltersMenu, GroupBar, Legend, Popover, SelectMenu, TopicControl } from './components/MapControls'
 import { aggregate, CATEGORIES, cleanupScore, inRange, insights, summarize, toCsv, toGmailFilters, toSieve, type Category, type GroupBy } from './lib/aggregate'
+import { TOPICS, type Topic } from './lib/topics'
 import { fetchViaImap, imapMailbox, PROVIDERS, type Provider } from './lib/providers'
 import { backFromMicrosoft, fetchOutlookMetadata, finishOutlookRedirect, msClientId, outlookLogout, outlookMailbox, outlookTokens, prepareOutlook, redirectToMicrosoft, requestOutlookToken, resumeOutlook, type TokenSource } from './lib/outlook'
 import { svgToPng } from './lib/exportImage'
@@ -958,6 +959,11 @@ export default function App() {
     for (const s of all) c[s.category]++
     return c
   }, [all])
+  const topicCounts = useMemo(() => {
+    const c = Object.fromEntries(TOPICS.map((x) => [x, 0])) as Record<Topic, number>
+    for (const s of all) for (const x of s.topics) c[x]++
+    return c
+  }, [all])
   const refTime = useMemo(() => all.reduce((m, s) => Math.max(m, s.last), 0), [all])
   const filtered = useMemo(() => all.filter((s) => cats.has(s.category) && !cleaned.has(s.key) && passes(s, filters, refTime)), [all, cats, cleaned, filters, refTime])
   const gmailTabs = useMemo(() => [...new Set(all.map((s) => s.gmailCategory).filter((x): x is string => Boolean(x)))].sort(), [all])
@@ -1084,6 +1090,7 @@ export default function App() {
       })}
     </div>
   )
+  const topicControl = (className: string) => <TopicControl dense={!compact} counts={topicCounts} value={filters.topic} onChange={(topic) => setFilters((f) => ({ ...f, topic }))} className={className} />
   const groupControl = (
     <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
       {(['domain', 'sender'] as const).map((g) => (
@@ -1280,7 +1287,10 @@ export default function App() {
         {!compact && rangeControl}
         {!compact && typeControl}
 
-        <div className="ms-auto flex shrink-0 items-center gap-2 max-md:contents">
+        {/* on a desktop the topics fill the free space in front of the buttons */}
+        <div className="flex min-w-0 items-center gap-2 max-md:contents max-lg:ms-auto lg:flex-1 lg:basis-[1180px]">
+          {!compact && topicControl('me-auto min-w-0 overflow-x-auto [scrollbar-width:none]')}
+          <div className="ms-auto flex shrink-0 items-center gap-2 max-md:contents">
           <div className="relative max-md:order-2 max-md:flex-1">
             <button type="button" onClick={() => setMenu(menu === 'filters' ? null : 'filters')} aria-expanded={menu === 'filters'} className="press inline-flex min-h-11 max-md:w-full items-center justify-center gap-1.5 rounded-xl border border-line-strong px-3 text-[13px] font-medium hover:border-ink-3">
               <SlidersHorizontal size={15} /> {t.filters}
@@ -1304,6 +1314,7 @@ export default function App() {
                     <>
                       {section(t.timeRange, rangeControl)}
                       {section(t.typeFilter, typeControl)}
+                      {Object.values(topicCounts).some(Boolean) && section(t.topicFilter, topicControl('flex-wrap'))}
                       {section(t.groupBy, groupControl)}
                     </>
                   )
@@ -1370,6 +1381,7 @@ export default function App() {
             <button type="button" role="radio" aria-checked={view === 'table'} aria-label={t.tableView} title={t.tableView} onClick={() => setView('table')} className={`press grid size-10 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'table' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <Table2 size={16} />
             </button>
+          </div>
           </div>
         </div>
       </div>

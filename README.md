@@ -97,6 +97,7 @@ api/_lib/session.ts     AES-256-GCM sealed cookies, origin checks
 api/logo.ts             company icon proxy (fixed sources, type/size checks, 30-day CDN cache)
 api/_lib/net.ts         shared hostname / private-address guards (not a route)
 api/_lib/rate.ts        per-instance rate-limit counters
+src/lib/topics.ts       topics (shopping, finance, travel…) from the sender and the subject, in three languages
 src/lib/display.ts      colour modes, filters, selection presets, logo domains, initials
 src/lib/headers.ts      RFC 2047 decoding, From / List-Unsubscribe / Date parsing
 src/lib/mbox.ts         streaming mbox reader (header blocks only, folding, CRLF)

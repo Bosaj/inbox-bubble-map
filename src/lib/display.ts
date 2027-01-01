@@ -1,5 +1,6 @@
 import type { Category, Sender } from './aggregate'
 import { isPersonalMail, rootDomain } from './headers'
+import type { Topic } from './topics'
 
 export type ColorBy = 'type' | 'unread' | 'recency' | 'unsub'
 export type LayoutMode = 'orbit' | 'clusters' | 'free'
@@ -70,12 +71,13 @@ export interface Filters {
   minCount: number
   lastSeenDays: number | null
   tab: string | null
+  topic: Topic | null
 }
 
-export const NO_FILTERS: Filters = { unsubOnly: false, minUnread: 0, minCount: 1, lastSeenDays: null, tab: null }
+export const NO_FILTERS: Filters = { unsubOnly: false, minUnread: 0, minCount: 1, lastSeenDays: null, tab: null, topic: null }
 
 export function activeFilterCount(f: Filters): number {
-  return Number(f.unsubOnly) + Number(f.minUnread > 0) + Number(f.minCount > 1) + Number(f.lastSeenDays !== null) + Number(f.tab !== null)
+  return Number(f.unsubOnly) + Number(f.minUnread > 0) + Number(f.minCount > 1) + Number(f.lastSeenDays !== null) + Number(f.tab !== null) + Number(f.topic !== null)
 }
 
 export function passes(s: Sender, f: Filters, now: number): boolean {
@@ -84,6 +86,7 @@ export function passes(s: Sender, f: Filters, now: number): boolean {
   if (s.count < f.minCount) return false
   if (f.lastSeenDays !== null && now - s.last > f.lastSeenDays * DAY) return false
   if (f.tab !== null && s.gmailCategory !== f.tab) return false
+  if (f.topic !== null && !s.topics.includes(f.topic)) return false
   return true
 }
 

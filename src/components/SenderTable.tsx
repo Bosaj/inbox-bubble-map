@@ -79,6 +79,7 @@ export function SenderTable({ senders, selected, onSelect, cleanup }: { senders:
                 <span className="inline-flex items-center gap-1.5 text-ink-2">
                   <Dot category={s.category} size={8} />
                   {t.cat[s.category].label}
+                  {s.topics[0] && <span className="text-ink-3">· {t.topic[s.topics[0]].label}</span>}
                 </span>
               </td>
               <td className="tabular border-b border-line px-4 py-2.5 max-md:px-2 text-end font-semibold">{num(s.count)}</td>
