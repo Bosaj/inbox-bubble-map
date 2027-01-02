@@ -1101,7 +1101,7 @@ export default function App() {
   const groupControl = (
     <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
       {(['domain', 'sender'] as const).map((g) => (
-        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-10 max-lg:min-h-11 max-2xl:flex-1 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-10 max-lg:min-h-11 max-2xl:flex-1 whitespace-nowrap rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
           {g === 'domain' ? t.byCompany : t.byAddress}
         </button>
       ))}

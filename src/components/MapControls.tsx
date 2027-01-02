@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Archive, BoxSelect, Briefcase, Check, CircleCheckBig, CreditCard, ListPlus, MailCheck, MousePointer2, PinOff, Plane, ShieldAlert, ShoppingBag, Sparkles, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import type { Category } from '../lib/aggregate'
@@ -12,11 +12,14 @@ import type { BulkAction } from './MailUI'
 export function Popover({ children, onClose, width = 'w-80' }: { children: ReactNode; onClose: () => void; width?: string }) {
   const { t } = useI18n()
   const compact = useMedia(COMPACT)
+  const close = useRef(onClose)
+  close.current = onClose
+  // one listener for as long as the menu is open: a listener replaced while the key is handled is never called
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  })
+  }, [])
   if (compact)
     // portal: the header and toolbar blur their background, which would trap a fixed element inside them
     return createPortal(
