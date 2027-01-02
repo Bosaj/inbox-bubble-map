@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The start page explains how the app works, shows the demo map live, says what happens to your mail in plain words, and links to the author's other projects.
 - The demo has its own link to share, `/?demo&lang=en` (or `fr`, `ar`). It opens without signing in.
 - A *How to use* page (`/guide.html`) with short steps and screenshots in English, French and Arabic.
+- The full video tutorial on the *How to use* page, in English, French and Arabic, with a list of its 18 chapters to jump to. It loads only when you play it. The fifth step of that page has its screenshot too.
 - Terms of use (`/terms.html`), and a privacy policy that starts with a short summary, lists every cookie and says how to delete your data. Both are drafts, in English, French and Arabic, and follow Moroccan law (law 09-08 for personal data).
 - Anonymous counts of how often the start page, the demo and a map are opened (Vercel Web Analytics: no cookies, no addresses, no mail data). Browsers that ask not to be tracked are not counted.
 - Topics next to the three types: Shopping, Finance, Travel, Work, Social and Security. They are worked out on the device from the sender and the subject, in English, French and Arabic, and filter the map and the table.

@@ -16,6 +16,7 @@ export interface Step {
 interface GuideText {
   title: string
   intro: string
+  video: { title: string; text: string }
   stepsTitle: string
   waysTitle: string
   steps: Step[]
@@ -29,6 +30,7 @@ export const GUIDE: Record<Lang, GuideText> = {
   en: {
     title: 'How to use',
     intro: 'Five short steps, from opening your mail to a clean inbox. You can try all of them in the demo inbox, without signing in.',
+    video: { title: 'Watch the tutorial', text: 'Every part of the app, in 18 short chapters. Pick one to start there.' },
     stepsTitle: 'Five steps',
     waysTitle: 'Help with opening your mail',
     steps: [
@@ -71,7 +73,8 @@ export const GUIDE: Record<Lang, GuideText> = {
         title: 'Leave',
         text: 'Log out when you are done.',
         points: ['Open the account menu and choose **Log out**.', 'The map is erased from this device and the app is signed out.', 'If you used an app password, delete it at your provider too.'],
-        wide: true,
+        picture: 'leave',
+        alt: 'The account menu with “Log out”',
       },
     ],
     ways: [
@@ -103,6 +106,7 @@ export const GUIDE: Record<Lang, GuideText> = {
   fr: {
     title: 'Mode d’emploi',
     intro: 'Cinq étapes courtes, de l’ouverture de votre courrier à une boîte propre. Vous pouvez toutes les essayer dans la boîte de démonstration, sans vous connecter.',
+    video: { title: 'Regardez le tutoriel', text: 'Toute l’application, en 18 courts chapitres. Choisissez-en un pour commencer là.' },
     stepsTitle: 'Cinq étapes',
     waysTitle: 'Aide pour ouvrir votre courrier',
     steps: [
@@ -145,7 +149,8 @@ export const GUIDE: Record<Lang, GuideText> = {
         title: 'Quittez',
         text: 'Déconnectez-vous quand vous avez fini.',
         points: ['Ouvrez le menu du compte et choisissez **Se déconnecter**.', 'La carte est effacée de cet appareil et l’application est déconnectée.', 'Si vous avez utilisé un mot de passe d’application, supprimez-le aussi chez votre fournisseur.'],
-        wide: true,
+        picture: 'leave',
+        alt: 'Le menu du compte avec « Se déconnecter »',
       },
     ],
     ways: [
@@ -177,6 +182,7 @@ export const GUIDE: Record<Lang, GuideText> = {
   ar: {
     title: 'طريقة الاستخدام',
     intro: 'خمس خطوات قصيرة، من فتح بريدك إلى صندوق مرتب. يمكنك تجربتها كلها في الصندوق التجريبي دون تسجيل دخول.',
+    video: { title: 'شاهد الشرح', text: 'كل أجزاء التطبيق في 18 فصلًا قصيرًا. اختر فصلًا لتبدأ منه.' },
     stepsTitle: 'خمس خطوات',
     waysTitle: 'مساعدة في فتح بريدك',
     steps: [
@@ -219,7 +225,8 @@ export const GUIDE: Record<Lang, GuideText> = {
         title: 'اخرج',
         text: 'سجّل الخروج عندما تنتهي.',
         points: ['افتح قائمة الحساب واختر **تسجيل الخروج**.', 'تُمسح الخريطة من هذا الجهاز ويُسجّل خروج التطبيق.', 'إن استخدمت كلمة مرور تطبيق، فاحذفها أيضًا عند مزود بريدك.'],
-        wide: true,
+        picture: 'leave',
+        alt: 'قائمة الحساب وفيها «تسجيل الخروج»',
       },
     ],
     ways: [
