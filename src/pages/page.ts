@@ -26,6 +26,25 @@ for (const button of document.querySelectorAll('[data-theme-switch]')) {
   })
 }
 
+// a chapter plays in the page; without scripts its link opens the film at that second
+for (const film of document.querySelectorAll('video')) {
+  const chapters = [...document.querySelectorAll<HTMLAnchorElement>(`[data-film="${film.id}"]`)]
+  for (const link of chapters) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault()
+      film.currentTime = Number(link.dataset.at)
+      void film.play().catch(() => {})
+      film.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    })
+  }
+  film.addEventListener('timeupdate', () => {
+    const now = chapters.findLast((link) => Number(link.dataset.at) <= film.currentTime + 0.3)
+    for (const link of chapters) link.setAttribute('aria-current', String(link === now && !film.ended))
+  })
+}
+// the film of a language that is no longer shown must not keep talking
+const quiet = () => document.querySelectorAll('video').forEach((film) => film.closest('.site')?.id !== root.dataset.lang && film.pause())
+
 // /lang.js chose the language before the first paint; from here on it follows the address (#fr, #fr-contact)
 function follow() {
   const [, asked, part = ''] = /^#(en|fr|ar)(-.+)?$/.exec(location.hash) ?? []
@@ -45,6 +64,7 @@ function follow() {
 }
 addEventListener('hashchange', () => {
   follow()
+  quiet()
   save('ibm:lang', root.dataset.lang ?? 'en')
 })
 follow()

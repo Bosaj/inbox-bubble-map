@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Info, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Info, Play, Sparkles } from 'lucide-react'
 import type { Lang } from '../i18n'
 import { GUIDE, type Step } from './guideText'
 import { buttonLink, card, PAGE_TEXT, Shell } from './Shell'
+import { TUTORIAL } from './tutorial'
 
 /** **bold** and [text](address) */
 function rich(text: string): ReactNode[] {
@@ -52,6 +53,45 @@ function StepCard({ step, lang, number }: { step: Step; lang: Lang; number?: num
   )
 }
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** The video and its chapters. A chapter is a link to that second of the film; page.ts plays it in the page instead. */
+function Tutorial({ lang }: { lang: Lang }) {
+  const g = GUIDE[lang].video
+  const film = `/guide/tutorial-${lang}.mp4`
+  const { seconds, chapters } = TUTORIAL[lang]
+  return (
+    <section aria-labelledby={`${lang}-video`} className={`mt-8 scroll-mt-24 overflow-hidden ${card} lg:grid lg:grid-cols-[minmax(0,1fr)_340px]`}>
+      <div className="p-3 sm:p-5">
+        <video id={`${lang}-film`} controls playsInline preload="none" poster={`/guide/tutorial-${lang}.webp`} width="1280" height="720" aria-label={g.title} className="h-auto w-full rounded-2xl bg-black shadow-pop">
+          <source src={film} type="video/mp4" />
+        </video>
+      </div>
+      <div className="flex min-h-0 flex-col border-line px-3 pb-3 max-lg:border-t sm:px-5 lg:relative lg:border-s lg:px-3">
+        <div className="lg:absolute lg:inset-0 lg:flex lg:flex-col lg:px-4">
+          <h2 id={`${lang}-video`} className="px-2 pt-4 text-[18px] font-semibold leading-snug sm:text-[20px]">
+            {g.title}
+          </h2>
+          <p className="px-2 pb-2 text-[13.5px] text-ink-2">
+            {g.text} <span className="tabular whitespace-nowrap">({clock(seconds)})</span>
+          </p>
+          <ol className="min-h-0 overflow-y-auto overscroll-contain pb-3 max-lg:max-h-72">
+            {chapters.map(([at, title]) => (
+              <li key={at}>
+                <a href={`${film}#t=${at}`} data-film={`${lang}-film`} data-at={at} className="press flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-[13.5px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink aria-[current=true]:bg-accent-soft aria-[current=true]:text-ink">
+                  <Play size={14} className="shrink-0 text-accent rtl:-scale-x-100" aria-hidden />
+                  <span className="min-w-0 flex-1">{title}</span>
+                  <span className="tabular text-[12px] text-ink-3">{clock(at)}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function Guide({ lang }: { lang: Lang }) {
   const g = GUIDE[lang]
   const heading = 'font-display text-[30px] leading-tight rtl:text-[26px] sm:text-[38px] sm:rtl:text-[32px]'
@@ -70,6 +110,7 @@ export function Guide({ lang }: { lang: Lang }) {
       <h1 className="font-display text-[44px] leading-tight rtl:text-[36px] sm:text-[64px] sm:rtl:text-[52px]">{g.title}</h1>
       <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-ink-2 sm:text-[17px]">{g.intro}</p>
       {calls}
+      <Tutorial lang={lang} />
 
       <nav aria-label={PAGE_TEXT[lang].onPage} className={`mt-8 p-4 sm:p-6 ${card}`}>
         <p className="px-2 text-[14px] font-semibold">{PAGE_TEXT[lang].onPage}</p>
