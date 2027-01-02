@@ -22,7 +22,7 @@ import { ImportScreen, OpeningScreen, type Progress } from './components/ImportS
 import { BubbleMap } from './components/BubbleMap'
 import { CleanupIcon, SenderDetail, SenderList } from './components/SidePanel'
 import { SenderTable } from './components/SenderTable'
-import { Button, COMPACT, Dot, minutes, num, pct, PHONE, setLocale, useMedia } from './components/ui'
+import { Button, COMPACT, Dot, LAPTOP, minutes, num, pct, PHONE, setLocale, useMedia } from './components/ui'
 import { LogosContext } from './components/Avatar'
 import { ConfirmAction, errorText, type BulkAction } from './components/MailUI'
 import { InstallButton, LangSwitch } from './components/LangSwitch'
@@ -161,6 +161,7 @@ export default function App() {
   const [cats, setCats] = useState<Set<Category>>(new Set(CATEGORIES))
   const [query, setQuery] = useState('')
   const compact = useMedia(COMPACT)
+  const laptop = useMedia(LAPTOP) && !compact // no room for every control: the rarer ones move into the Display menu
   const [topN, setTopN] = useState(() => (matchMedia(PHONE).matches ? 50 : 120))
   const [panelOpen, setPanelOpen] = useState(false) // bottom sheet on small screens
   const [view, setView] = useState<'map' | 'table'>('map')
@@ -1096,11 +1097,11 @@ export default function App() {
       })}
     </div>
   )
-  const topicControl = (className: string) => <TopicControl dense={!compact} counts={topicCounts} value={filters.topic} onChange={(topic) => setFilters((f) => ({ ...f, topic }))} className={className} />
+  const topicControl = (className: string) => <TopicControl counts={topicCounts} value={filters.topic} onChange={(topic) => setFilters((f) => ({ ...f, topic }))} className={className} />
   const groupControl = (
     <div role="radiogroup" aria-label={t.groupBy} className="flex rounded-xl border border-line-strong p-0.5 text-[13px]">
       {(['domain', 'sender'] as const).map((g) => (
-        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-10 max-lg:min-h-11 max-lg:flex-1 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
+        <button key={g} type="button" role="radio" aria-checked={groupBy === g} onClick={() => setGroupBy(g)} className={`press min-h-10 max-lg:min-h-11 max-2xl:flex-1 rounded-lg px-3 font-medium ${groupBy === g ? 'bg-ink text-surface' : 'text-ink-2 hover:text-ink'}`}>
           {g === 'domain' ? t.byCompany : t.byAddress}
         </button>
       ))}
@@ -1340,7 +1341,18 @@ export default function App() {
                     pinned={pinnedCount}
                     onUnpinAll={() => setUnpinToken((n) => n + 1)}
                     onClose={() => setMenu(null)}
-                    extra={compact && <div className="mb-4">{topControl}</div>}
+                    extra={
+                      compact ? (
+                        <div className="mb-4">{topControl}</div>
+                      ) : (
+                        laptop && (
+                          <>
+                            {section(t.groupBy, groupControl)}
+                            <div className="mb-4 px-2.5">{topControl}</div>
+                          </>
+                        )
+                      )
+                    }
                   />
                 )}
               </div>
@@ -1373,8 +1385,8 @@ export default function App() {
               </div>
             </>
           )}
-          {!compact && groupControl}
-          {!compact && view === 'map' && topControl}
+          {!compact && (!laptop || view === 'table') && groupControl}
+          {!compact && !laptop && view === 'map' && topControl}
           <div role="radiogroup" aria-label={t.view} className="flex shrink-0 rounded-xl max-md:order-1 border border-line-strong p-0.5">
             <button type="button" role="radio" aria-checked={view === 'map'} aria-label={t.mapView} title={t.mapView} onClick={() => setView('map')} className={`press grid size-10 max-lg:h-10 max-lg:w-11 place-items-center rounded-lg ${view === 'map' ? 'bg-ink text-surface' : 'text-ink-2'}`}>
               <MapIcon size={16} />
