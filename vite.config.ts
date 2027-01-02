@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
 import { VitePWA } from 'vite-plugin-pwa'
+import { runnerImport } from 'vite'
 
 /** Serve the /api/* Vercel Functions (nested paths too) during `npm run dev`. */
 function devApi(): Plugin {
@@ -49,11 +50,30 @@ function preloadFonts(): Plugin {
   }
 }
 
+const SITE_PAGES = ['guide', 'privacy', 'terms', '404']
+
+/** Draws the pages outside the app with the app's own components, so they always share its design. */
+function sitePages(): Plugin {
+  return {
+    name: 'site-pages',
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(html, ctx) {
+        const page = SITE_PAGES.find((p) => ctx.path.endsWith(`/${p}.html`))
+        if (!page) return html
+        const { module } = await runnerImport<typeof import('./src/pages/render')>(resolve(import.meta.dirname, 'src/pages/render.tsx'), { configFile: false, root: import.meta.dirname })
+        return module.renderSitePage(page, html)
+      },
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     devApi(),
+    sitePages(),
     preloadFonts(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -75,7 +95,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // redirect.html has its own headers, so it must never come from the cache; og.png is for link previews only
         // Every file here is one request per visitor and deployment: icons and rarely used alphabets load when they are needed.
-        globIgnores: ['redirect.html', 'og.png', 'privacy.html', 'terms.html', 'guide.html', '404.html', 'page.css', 'pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png', 'assets/redirect-*.js', 'assets/*-{cyrillic,cyrillic-ext,vietnamese,latin-ext}-*.woff2'],
+        globIgnores: ['redirect.html', 'og.png', 'privacy.html', 'terms.html', 'guide.html', '404.html', 'lang.js', 'assets/page-*', 'pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png', 'assets/redirect-*.js', 'assets/*-{cyrillic,cyrillic-ext,vietnamese,latin-ext}-*.woff2'],
         // The page itself comes from the network, so a new deployment shows on the next load.
         // The stored copy answers only when the network is down or takes longer than 3 seconds.
         navigateFallback: null,
@@ -101,7 +121,7 @@ export default defineConfig({
   worker: { format: 'es' },
   build: {
     rollupOptions: {
-      input: { main: resolve(import.meta.dirname, 'index.html'), redirect: resolve(import.meta.dirname, 'redirect.html') },
+      input: { main: resolve(import.meta.dirname, 'index.html'), redirect: resolve(import.meta.dirname, 'redirect.html'), ...Object.fromEntries(SITE_PAGES.map((p) => [`page-${p}`, resolve(import.meta.dirname, `${p}.html`)])) },
     },
   },
   test: {

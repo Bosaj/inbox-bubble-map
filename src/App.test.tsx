@@ -5,7 +5,7 @@ import App from './App'
 import { saveAccount } from './lib/store'
 import { STRINGS } from './i18n'
 import { demoMessages } from './lib/demo'
-import privacyPage from '../public/privacy.html?raw'
+import privacyPage from '../privacy.html?raw'
 
 beforeEach(() => {
   localStorage.clear()

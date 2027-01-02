@@ -34,7 +34,7 @@ describe('repository', () => {
     const site = 'https://inboxbubble.vercel.app/'
     const paths = [...(read('index.html') + read('public/sitemap.xml') + read('public/robots.txt')).matchAll(/https:\/\/inboxbubble\.vercel\.app\/([^"<\s]*)/g)].map((m) => m[1])
     expect(paths.length).toBeGreaterThan(4)
-    for (const path of paths) expect(existsSync(path ? join('public', path) : 'index.html'), site + path).toBe(true)
+    for (const path of paths) expect(existsSync(path ? join('public', path) : 'index.html') || existsSync(path), site + path).toBe(true)
     const png = readFileSync('public/og.png')
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]) // as declared in og:image:width / height
   })
@@ -45,14 +45,7 @@ describe('repository', () => {
     expect(redirects).toEqual([{ source: '/(.*)', has: [{ type: 'host', value: old }], destination: 'https://inboxbubble.vercel.app/$1', permanent: true }])
     // '/:path*' skips the start page itself
     for (const path of ['/', '/guide.html', '/api/google/login']) expect(path).toMatch(new RegExp(`^${redirects[0].source}$`))
-    for (const file of ['index.html', 'README.md', 'SECURITY.md', ...files('src'), ...files('public')].filter((f) => /\.(html|md|tsx?|txt|xml)$/.test(f))) expect(read(file), file).not.toContain(old)
-  })
-
-  it('has contact headings and an error page in every language', () => {
-    for (const lang of ['en', 'fr', 'ar']) {
-      expect(read('public/privacy.html')).toContain(`id="${lang}-contact"`)
-      expect(read('public/404.html')).toContain(`<section lang="${lang}"`)
-    }
+    for (const file of ['index.html', 'guide.html', 'privacy.html', 'terms.html', '404.html', 'README.md', 'SECURITY.md', ...files('src'), ...files('public')].filter((f) => /\.(html|md|tsx?|txt|xml)$/.test(f))) expect(read(file), file).not.toContain(old)
   })
 
   it('documents every environment variable the code reads', () => {

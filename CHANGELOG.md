@@ -14,6 +14,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- The guide, privacy policy, terms and error page share the app's design: its header with the language and theme switches, its fonts, cards, buttons and footer. Each guide step is a card with numbered actions and its picture, long pages have a table of contents, and a language or theme chosen there is kept in the app.
+- Links inside text use the accent colour without the browser's underline. The small window that finishes a Microsoft sign-in has the app's colours and language.
 - Start page: the demo is the main button, the light and dark switch is there too, and the footer has a contact link. A wrong address shows a page in English, French and Arabic instead of the host's error.
 - The app has a shorter address, https://inboxbubble.vercel.app. The first address leads there, so old links keep working. Signing in again is needed once, because a browser keeps sign-ins per address.
 - The demo inbox is believable: each made-up company has its own logo and its own subjects, in the three languages. Its people no longer use addresses at real mail providers.

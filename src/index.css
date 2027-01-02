@@ -189,6 +189,16 @@ p,
 li {
   text-wrap: pretty;
 }
+/* links inside text: the accent colour and a heavier weight, underlined on hover only */
+.link {
+  color: var(--accent);
+  font-weight: 600;
+  border-radius: 4px;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .tabular {
   font-variant-numeric: tabular-nums;
 }

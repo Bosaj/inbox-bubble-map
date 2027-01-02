@@ -6,19 +6,15 @@
     <title>Privacy policy · Politique de confidentialité · سياسة الخصوصية | Inbox Bubble Map</title>
     <meta name="description" content="What Inbox Bubble Map reads, where it is kept, and what passes through the server. English, français, العربية." />
     <link rel="canonical" href="https://inboxbubble.vercel.app/privacy.html" />
+    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" />
+    <!-- before first paint; files, not inline, so the CSP can forbid inline scripts -->
     <script src="/theme.js"></script>
-    <link rel="stylesheet" href="/page.css" />
+    <script src="/lang.js"></script>
   </head>
   <body>
-    <header>
-      <nav aria-label="Language · Langue · اللغة">
-        <a href="/">Inbox Bubble Map</a>
-        <a href="#en" lang="en">English</a>
-        <a href="#fr" lang="fr">Français</a>
-        <a href="#ar" lang="ar" dir="rtl">العربية</a>
-      </nav>
-    </header>
+    <!-- the text in three languages; src/pages/Legal.tsx puts it into the site design at build time -->
     <main>
       <section id="en" lang="en">
         <h1>Privacy policy</h1>
@@ -29,7 +25,7 @@
           <li>The only cookies are sign-in cookies. Nobody follows you around: visits are only counted, without names.</li>
           <li>With Google or Microsoft sign-in, your mail stays between your browser and them.</li>
           <li>With an app password, mail passes through our server, which keeps no copy.</li>
-          <li>Logging out erases your mail from the app. <a href="#en-delete">How to delete your data</a></li>
+          <li>Logging out erases your mail from the app. <a class="link" href="#en-delete">How to delete your data</a></li>
         </ul>
         <h2>What the app reads</h2>
         <p>Inbox Bubble Map reads message headers (sender, date, subject, unsubscribe links, read state) to draw the map. It reads the content of a message only when you open that message. It marks, archives, trashes or reports mail, or sends an unsubscribe request, only after you ask for it.</p>
@@ -57,16 +53,16 @@
         </ul>
         <p>The app is hosted by Vercel, which processes technical data such as IP addresses and request logs. The relay also keeps IP addresses in memory for a short time to limit abuse.</p>
         <h2>Visitor counts</h2>
-        <p>We count how often the start page, the demo and a map are opened. The host’s tool, <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a>, does this without cookies. With each count it records the time, the country, region and city, the browser, the type of device and the site you came from. It recognises a repeat visit for at most 24 hours, and the counts are not linked to your IP address. Your address, senders and mail are never sent. If your browser sends “Do Not Track” or “Global Privacy Control”, you are not counted.</p>
+        <p>We count how often the start page, the demo and a map are opened. The host’s tool, <a class="link" target="_blank" rel="noopener" href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a>, does this without cookies. With each count it records the time, the country, region and city, the browser, the type of device and the site you came from. It recognises a repeat visit for at most 24 hours, and the counts are not linked to your IP address. Your address, senders and mail are never sent. If your browser sends “Do Not Track” or “Global Privacy Control”, you are not counted.</p>
         <h2>What we never do</h2>
         <p>No advertising, no tracking across sites, no sale or sharing of your data, no profiling, no training of AI models, and nobody reads your mail.</p>
         <h2>Google user data</h2>
-        <p>Inbox Bubble Map’s use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+        <p>Inbox Bubble Map’s use of information received from Google APIs follows the <a class="link" target="_blank" rel="noopener" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
         <h2 id="en-delete">How to delete your data</h2>
         <ul>
           <li><strong>Google or Microsoft sign-in:</strong> choose “Log out” in the account menu. The map and the sign-in are erased from this device, and Google’s access is revoked.</li>
-          <li>You can also remove the app in your <a href="https://myaccount.google.com/connections">Google</a> or <a href="https://account.live.com/consent/Manage">Microsoft</a> account at any time.</li>
-          <li><strong>App password:</strong> close the tab, then delete the app password at your provider (<a href="https://myaccount.google.com/apppasswords">Google</a>).</li>
+          <li>You can also remove the app in your <a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/connections">Google</a> or <a class="link" target="_blank" rel="noopener" href="https://account.live.com/consent/Manage">Microsoft</a> account at any time.</li>
+          <li><strong>App password:</strong> close the tab, then delete the app password at your provider (<a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/apppasswords">Google</a>).</li>
           <li><strong>Mail export:</strong> close the tab. Nothing is kept.</li>
           <li><strong>Everything at once:</strong> clear this site’s data in your browser settings.</li>
         </ul>
@@ -79,9 +75,9 @@
           <li>have wrong data corrected, free of charge, within ten days;</li>
           <li>object to the processing for a legitimate reason.</li>
         </ul>
-        <p>To use these rights, <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">message the developer on LinkedIn</a>. If you are not satisfied, you can complain to the Moroccan data protection authority, the <a href="https://www.cndp.ma/">CNDP</a>.</p>
+        <p>To use these rights, <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">message the developer on LinkedIn</a>. If you are not satisfied, you can complain to the Moroccan data protection authority, the <a class="link" target="_blank" rel="noopener" href="https://www.cndp.ma/">CNDP</a>.</p>
         <h2 id="en-contact">Contact</h2>
-        <p>Questions: <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">message the developer on LinkedIn</a>.</p>
+        <p>Questions: <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">message the developer on LinkedIn</a>.</p>
         <p class="small">Gmail, Outlook, Yahoo and other names and logos are trademarks of their owners, used only to identify the service.</p>
       </section>
 
@@ -94,7 +90,7 @@
           <li>Les seuls cookies sont ceux de la connexion. Personne ne vous suit : les visites sont seulement comptées, sans nom.</li>
           <li>Avec la connexion Google ou Microsoft, votre courrier reste entre votre navigateur et eux.</li>
           <li>Avec un mot de passe d’application, le courrier passe par notre serveur, qui ne garde aucune copie.</li>
-          <li>La déconnexion efface votre courrier de l’application. <a href="#fr-delete">Comment supprimer vos données</a></li>
+          <li>La déconnexion efface votre courrier de l’application. <a class="link" href="#fr-delete">Comment supprimer vos données</a></li>
         </ul>
         <h2>Ce que l’application lit</h2>
         <p>Inbox Bubble Map lit les en-têtes des messages (expéditeur, date, objet, liens de désabonnement, état de lecture) pour dessiner la carte. Le contenu d’un message n’est lu que si vous l’ouvrez. L’application ne marque, n’archive, ne supprime, ne signale du courrier ou n’envoie une demande de désabonnement que si vous le demandez.</p>
@@ -122,16 +118,16 @@
         </ul>
         <p>L’application est hébergée par Vercel, qui traite des données techniques comme les adresses IP et les journaux de requêtes. Le relais garde aussi les adresses IP en mémoire un court moment pour limiter les abus.</p>
         <h2>Comptage des visites</h2>
-        <p>Nous comptons les ouvertures de la page d’accueil, de la démonstration et des cartes. L’outil de l’hébergeur, <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a>, le fait sans cookie. À chaque comptage, il enregistre l’heure, le pays, la région et la ville, le navigateur, le type d’appareil et le site d’où vous venez. Il reconnaît une nouvelle visite pendant 24 heures au plus, et les comptages ne sont pas liés à votre adresse IP. Votre adresse, vos expéditeurs et votre courrier ne sont jamais envoyés. Si votre navigateur envoie « Do Not Track » ou « Global Privacy Control », vous n’êtes pas compté.</p>
+        <p>Nous comptons les ouvertures de la page d’accueil, de la démonstration et des cartes. L’outil de l’hébergeur, <a class="link" target="_blank" rel="noopener" href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a>, le fait sans cookie. À chaque comptage, il enregistre l’heure, le pays, la région et la ville, le navigateur, le type d’appareil et le site d’où vous venez. Il reconnaît une nouvelle visite pendant 24 heures au plus, et les comptages ne sont pas liés à votre adresse IP. Votre adresse, vos expéditeurs et votre courrier ne sont jamais envoyés. Si votre navigateur envoie « Do Not Track » ou « Global Privacy Control », vous n’êtes pas compté.</p>
         <h2>Ce que nous ne faisons jamais</h2>
         <p>Pas de publicité, pas de suivi entre sites, pas de vente ni de partage de vos données, pas de profilage, pas d’entraînement de modèles d’IA, et personne ne lit votre courrier.</p>
         <h2>Données utilisateur Google</h2>
-        <p>L’utilisation par Inbox Bubble Map des informations reçues des API Google respecte les <a href="https://developers.google.com/terms/api-services-user-data-policy">règles relatives aux données utilisateur des services d’API Google</a>, y compris les exigences d’utilisation limitée.</p>
+        <p>L’utilisation par Inbox Bubble Map des informations reçues des API Google respecte les <a class="link" target="_blank" rel="noopener" href="https://developers.google.com/terms/api-services-user-data-policy">règles relatives aux données utilisateur des services d’API Google</a>, y compris les exigences d’utilisation limitée.</p>
         <h2 id="fr-delete">Comment supprimer vos données</h2>
         <ul>
           <li><strong>Connexion Google ou Microsoft :</strong> choisissez « Se déconnecter » dans le menu du compte. La carte et la connexion sont effacées de cet appareil, et l’accès Google est révoqué.</li>
-          <li>Vous pouvez aussi retirer l’application de votre compte <a href="https://myaccount.google.com/connections">Google</a> ou <a href="https://account.live.com/consent/Manage">Microsoft</a> à tout moment.</li>
-          <li><strong>Mot de passe d’application :</strong> fermez l’onglet, puis supprimez le mot de passe d’application chez votre fournisseur (<a href="https://myaccount.google.com/apppasswords">Google</a>).</li>
+          <li>Vous pouvez aussi retirer l’application de votre compte <a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/connections">Google</a> ou <a class="link" target="_blank" rel="noopener" href="https://account.live.com/consent/Manage">Microsoft</a> à tout moment.</li>
+          <li><strong>Mot de passe d’application :</strong> fermez l’onglet, puis supprimez le mot de passe d’application chez votre fournisseur (<a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/apppasswords">Google</a>).</li>
           <li><strong>Export :</strong> fermez l’onglet. Rien n’est gardé.</li>
           <li><strong>Tout d’un coup :</strong> effacez les données de ce site dans les réglages de votre navigateur.</li>
         </ul>
@@ -144,9 +140,9 @@
           <li>de faire corriger des données inexactes, sans frais, dans un délai de dix jours ;</li>
           <li>de vous opposer au traitement pour un motif légitime.</li>
         </ul>
-        <p>Pour exercer ces droits, <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">écrivez au développeur sur LinkedIn</a>. Si la réponse ne vous convient pas, vous pouvez porter plainte auprès de la <a href="https://www.cndp.ma/">CNDP</a>, l’autorité marocaine de protection des données.</p>
+        <p>Pour exercer ces droits, <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">écrivez au développeur sur LinkedIn</a>. Si la réponse ne vous convient pas, vous pouvez porter plainte auprès de la <a class="link" target="_blank" rel="noopener" href="https://www.cndp.ma/">CNDP</a>, l’autorité marocaine de protection des données.</p>
         <h2 id="fr-contact">Contact</h2>
-        <p>Questions : <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">écrivez au développeur sur LinkedIn</a>.</p>
+        <p>Questions : <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">écrivez au développeur sur LinkedIn</a>.</p>
         <p class="small">Gmail, Outlook, Yahoo et les autres noms et logos sont des marques de leurs propriétaires, utilisées uniquement pour identifier le service.</p>
       </section>
 
@@ -159,7 +155,7 @@
           <li>ملفات تعريف الارتباط الوحيدة هي الخاصة بتسجيل الدخول. ولا أحد يتتبعك: تُعدّ الزيارات فقط، دون أسماء.</li>
           <li>مع تسجيل الدخول بحساب Google أو Microsoft، يبقى بريدك بين متصفحك وبينهما.</li>
           <li>مع كلمة مرور التطبيق، يمر البريد عبر خادمنا الذي لا يحتفظ بأي نسخة.</li>
-          <li>تسجيل الخروج يمسح بريدك من التطبيق. <a href="#ar-delete">كيف تحذف بياناتك</a></li>
+          <li>تسجيل الخروج يمسح بريدك من التطبيق. <a class="link" href="#ar-delete">كيف تحذف بياناتك</a></li>
         </ul>
         <h2>ما الذي يقرؤه التطبيق</h2>
         <p>يقرأ Inbox Bubble Map ترويسات الرسائل (المرسل والتاريخ والموضوع وروابط إلغاء الاشتراك وحالة القراءة) لرسم الخريطة. ولا يقرأ محتوى رسالة إلا عندما تفتحها. ولا يعلّم البريد أو يؤرشفه أو يحذفه أو يبلّغ عنه أو يرسل طلب إلغاء اشتراك إلا بطلب منك.</p>
@@ -187,16 +183,16 @@
         </ul>
         <p>تستضيف Vercel التطبيق وتعالج بيانات تقنية مثل عناوين IP وسجلات الطلبات. ويحتفظ الوسيط أيضًا بعناوين IP في الذاكرة لوقت قصير للحد من إساءة الاستخدام.</p>
         <h2>عدّ الزيارات</h2>
-        <p>نعدّ مرات فتح الصفحة الرئيسية والعرض التجريبي والخرائط. تقوم بذلك أداة المستضيف <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a> دون ملفات تعريف ارتباط. وتسجل مع كل عدّ الوقت والبلد والمنطقة والمدينة والمتصفح ونوع الجهاز والموقع الذي جئت منه. وتتعرف على الزيارة المتكررة خلال 24 ساعة على الأكثر، ولا يرتبط العدّ بعنوان IP الخاص بك. لا يُرسل عنوانك ولا مراسلوك ولا بريدك أبدًا. وإذا أرسل متصفحك «Do Not Track» أو «Global Privacy Control» فلن تُعدّ.</p>
+        <p>نعدّ مرات فتح الصفحة الرئيسية والعرض التجريبي والخرائط. تقوم بذلك أداة المستضيف <a class="link" target="_blank" rel="noopener" href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a> دون ملفات تعريف ارتباط. وتسجل مع كل عدّ الوقت والبلد والمنطقة والمدينة والمتصفح ونوع الجهاز والموقع الذي جئت منه. وتتعرف على الزيارة المتكررة خلال 24 ساعة على الأكثر، ولا يرتبط العدّ بعنوان IP الخاص بك. لا يُرسل عنوانك ولا مراسلوك ولا بريدك أبدًا. وإذا أرسل متصفحك «Do Not Track» أو «Global Privacy Control» فلن تُعدّ.</p>
         <h2>ما لا نفعله أبدًا</h2>
         <p>لا إعلانات، ولا تتبع بين المواقع، ولا بيع لبياناتك أو مشاركتها، ولا تنميط، ولا تدريب لنماذج الذكاء الاصطناعي، ولا أحد يقرأ بريدك.</p>
         <h2>بيانات مستخدمي Google</h2>
-        <p>يلتزم Inbox Bubble Map في استخدامه للمعلومات الواردة من واجهات Google البرمجية <a href="https://developers.google.com/terms/api-services-user-data-policy">بسياسة بيانات المستخدم لخدمات Google API</a>، بما فيها متطلبات الاستخدام المحدود.</p>
+        <p>يلتزم Inbox Bubble Map في استخدامه للمعلومات الواردة من واجهات Google البرمجية <a class="link" target="_blank" rel="noopener" href="https://developers.google.com/terms/api-services-user-data-policy">بسياسة بيانات المستخدم لخدمات Google API</a>، بما فيها متطلبات الاستخدام المحدود.</p>
         <h2 id="ar-delete">كيف تحذف بياناتك</h2>
         <ul>
           <li><strong>تسجيل الدخول بحساب Google أو Microsoft:</strong> اختر «تسجيل الخروج» من قائمة الحساب. تُمسح الخريطة وتسجيل الدخول من هذا الجهاز، ويُلغى وصول Google.</li>
-          <li>يمكنك أيضًا إزالة التطبيق من حسابك على <a href="https://myaccount.google.com/connections">Google</a> أو <a href="https://account.live.com/consent/Manage">Microsoft</a> في أي وقت.</li>
-          <li><strong>كلمة مرور التطبيق:</strong> أغلق التبويب، ثم احذف كلمة مرور التطبيق عند مزود بريدك (<a href="https://myaccount.google.com/apppasswords">Google</a>).</li>
+          <li>يمكنك أيضًا إزالة التطبيق من حسابك على <a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/connections">Google</a> أو <a class="link" target="_blank" rel="noopener" href="https://account.live.com/consent/Manage">Microsoft</a> في أي وقت.</li>
+          <li><strong>كلمة مرور التطبيق:</strong> أغلق التبويب، ثم احذف كلمة مرور التطبيق عند مزود بريدك (<a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/apppasswords">Google</a>).</li>
           <li><strong>ملف التصدير:</strong> أغلق التبويب. لا يُحتفظ بشيء.</li>
           <li><strong>كل شيء دفعة واحدة:</strong> امسح بيانات هذا الموقع من إعدادات متصفحك.</li>
         </ul>
@@ -209,11 +205,12 @@
           <li>تصحيح المعطيات غير الصحيحة مجانًا خلال عشرة أيام؛</li>
           <li>التعرض على المعالجة لسبب مشروع.</li>
         </ul>
-        <p>لممارسة هذه الحقوق، <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">راسل المطوّر على LinkedIn</a>. وإذا لم يرضك الجواب، يمكنك تقديم شكاية إلى <a href="https://www.cndp.ma/">اللجنة الوطنية لمراقبة حماية المعطيات ذات الطابع الشخصي (CNDP)</a>.</p>
+        <p>لممارسة هذه الحقوق، <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">راسل المطوّر على LinkedIn</a>. وإذا لم يرضك الجواب، يمكنك تقديم شكاية إلى <a class="link" target="_blank" rel="noopener" href="https://www.cndp.ma/">اللجنة الوطنية لمراقبة حماية المعطيات ذات الطابع الشخصي (CNDP)</a>.</p>
         <h2 id="ar-contact">التواصل</h2>
-        <p>للأسئلة: <a href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">راسل المطوّر على LinkedIn</a>.</p>
+        <p>للأسئلة: <a class="link" target="_blank" rel="noopener" href="https://www.linkedin.com/in/oussama-el-hadji-388a101b7/">راسل المطوّر على LinkedIn</a>.</p>
         <p class="small">Gmail وOutlook وYahoo وغيرها من الأسماء والشعارات علامات تجارية لأصحابها، وتُستخدم فقط للتعريف بالخدمة.</p>
       </section>
     </main>
+    <script type="module" src="/src/pages/page.ts"></script>
   </body>
 </html>

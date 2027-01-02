@@ -110,7 +110,7 @@ src/lib/outlook.ts      Microsoft Graph client (MSAL v5, silent refresh), read b
 src/lib/providers.ts    provider presets + IMAP relay client and mailbox
 src/i18n.tsx            English, French and Arabic strings, plural rules, locale formats
 src/lib/aggregate.ts    grouping, categories, months, insights, CSV / Gmail filters / Sieve
-public/privacy.html     privacy policy in three languages (static)
+guide, privacy, terms, 404 (.html)  pages outside the app; drawn at build time by src/pages with the app’s own header, footer and styles
 redirect.html           Microsoft sign-in bridge; has its own headers in vercel.json (framed by the app, no COOP)
 src/lib/layout.ts       scales + shared d3-force setup (static layout for tests and first frame)
 src/components/         BubbleMap (physics, pins, lasso, group drag), MapControls, MailUI (messages, reader, bulk actions, unsubscribe), LangSwitch, ConnectDialog, Insights…
@@ -150,7 +150,7 @@ Optional sign-ins: copy `.env.example` to `.env` and set `VITE_GOOGLE_CLIENT_ID`
 
 - Keep the client-side paths client-side. The relays must stay stateless: no storage, no logs of credentials, URLs or mail.
 - Scopes are `gmail.modify` and `Mail.ReadWrite` because the app archives, trashes and marks mail. Fetch a body only when the user opens that message, change mail only after a confirmation, and never delete permanently.
-- Every user-facing string lives in `src/i18n.tsx` in all three languages; the translation test fails if a key is missing. `public/privacy.html` holds the three languages itself: update it when data handling changes.
+- Every user-facing string lives in `src/i18n.tsx` in all three languages; the translation test fails if a key is missing. `privacy.html` and `terms.html` hold the three languages themselves: update it when data handling changes.
 - Don't add categorical colours to the map: three categories are the validated maximum for this chart form. Sequential modes use a single hue, light to dark.
 - An action counts as done only when the provider confirmed every message (`actOnAll`). Never remove a sender from the map on a partial result.
 - Don't serve `redirect.html` with COOP, `X-Frame-Options: DENY` or from the service worker: Microsoft's silent token renewal loads it in a hidden frame.
