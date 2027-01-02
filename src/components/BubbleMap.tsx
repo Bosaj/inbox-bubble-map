@@ -7,6 +7,7 @@ import { Maximize2, Minus, Plus } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
 import { applyForces, boundsOf, centerNode, CENTER_ID, frame, labelAngle, makeBubble, makeScale, ROUND, SECTOR, type Bubble, type LabelBox, type Stretch } from '../lib/layout'
 import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, plainBadge, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
+import { fitName } from '../lib/names'
 import { ago, COMPACT, Dot, num, pct, PHONE, useMedia } from './ui'
 import { useI18n } from '../i18n'
 
@@ -33,12 +34,6 @@ const SIZE = 1000
 // a smaller world on phones, so bubbles stay big enough to read and tap
 const SIZE_PHONE = 620
 const IDLE = 0.025
-
-function fitLabel(label: string, width: number, font: number): string {
-  const max = Math.floor(width / (font * 0.55))
-  if (max < 3) return ''
-  return label.length > max ? label.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : label
-}
 
 function driftForce(strength: number) {
   let nodes: Bubble[] = []
@@ -506,13 +501,12 @@ export function BubbleMap(props: Props) {
               const isPop = popping.has(s.key)
               const pinned = pinnedRef.current.has(s.key)
               const fill = fillFor(s, colorBy, colorCtx)
-              // the name goes inside the bubble once there is room for readable text; zooming in makes room
-              const named = b.r * px >= 30
-              const pr = b.r * (named ? 0.6 : 0.8)
+              // the name goes inside the bubble once all of it fits in readable letters; zooming in makes room
+              const name = fitName(s.label, b.r * px)
+              const pr = b.r * (name ? 0.44 : 0.8)
+              const up = name ? -b.r * 0.32 : 0
               const domain = logos ? logoDomain(s) : null
               const provider = logos && b.r * px >= 16 ? providerDomain(s) : null
-              const nameFont = Math.max(10 / px, Math.min(14, (b.r - pr) * 0.62))
-              const name = named ? fitLabel(s.label, b.r * 1.5, nameFont) : ''
               return (
                 <g
                   key={b.id}
@@ -557,7 +551,7 @@ export function BubbleMap(props: Props) {
                     {inMulti && <circle className="ants" r={b.r + 5} fill="none" stroke="var(--accent)" strokeWidth={2.5 / t.k} strokeDasharray={`${7 / t.k} ${5 / t.k}`} />}
                     <circle className="bubble-circle" r={b.r} style={{ fill }} stroke={isSel || isHover ? 'var(--ink)' : 'rgb(255 255 255 / 0.35)'} strokeWidth={(isSel ? 3 : 1.2) / t.k} />
                     <circle aria-hidden r={b.r} fill="url(#gloss)" pointerEvents="none" />
-                    <g pointerEvents="none">
+                    <g pointerEvents="none" transform={up ? `translate(0 ${up.toFixed(1)})` : undefined}>
                         <circle r={pr} fill="var(--plate)" stroke="rgb(0 0 0 / 0.08)" strokeWidth={1 / t.k} />
                         {domain && logoState[domain] !== 'failed' && (
                           <image
@@ -592,18 +586,12 @@ export function BubbleMap(props: Props) {
                         )}
                     </g>
                     {name && (
-                      <text
-                        textAnchor="middle"
-                        y={pr + (b.r - pr) / 2 + nameFont * 0.36}
-                        fontSize={nameFont}
-                        fontWeight={600}
-                        fill="#fff"
-                        stroke="rgb(0 0 0 / 0.35)"
-                        strokeWidth={2.4}
-                        paintOrder="stroke"
-                        pointerEvents="none"
-                      >
-                        {name}
+                      <text textAnchor="middle" fontSize={name.font / px} fontWeight={600} fill="#fff" stroke="rgb(0 0 0 / 0.35)" strokeWidth={2.2 / px} strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">
+                        {name.lines.map((line, k) => (
+                          <tspan key={k} x={0} y={(name.at[k]! + name.font * 0.35) / px}>
+                            {line}
+                          </tspan>
+                        ))}
                       </text>
                     )}
                     {pinned && (

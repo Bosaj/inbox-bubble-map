@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- Sender names in bubbles are never cut with “…”. A name is written in full, on one line or two, as soon as it fits; zooming in brings out the others.
 - The map fills the screen. On phones it used about half of the space; now it follows the shape of the screen and shows all bubbles as large as they fit. *Reset view* goes back to that. Zooming or panning yourself keeps your view.
 - The sign-in box is shorter and uses plain words. IMAP, app passwords and Google Takeout are each explained in one line. Google sign-in, for invited testers only, opens from a line below.
 - The guide, privacy policy, terms and error page share the app's design: its header with the language and theme switches, its fonts, cards, buttons and footer. Each guide step is a card with numbered actions and its picture, long pages have a table of contents, and a language or theme chosen there is kept in the app.

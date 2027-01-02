@@ -128,7 +128,7 @@ export const boundsOf = (bubbles: { x: number; y: number; r: number }[], centerR
   bubbles.reduce((b, d) => ({ x0: Math.min(b.x0, d.x - d.r), y0: Math.min(b.y0, d.y - d.r), x1: Math.max(b.x1, d.x + d.r), y1: Math.max(b.y1, d.y + d.r) }), { x0: -centerR, y0: -centerR, x1: centerR, y1: centerR })
 
 /** Zoom and shift that show `box` as large as the view allows; `view` is measured in map units around the middle. */
-export function frame(box: Box, view: { w: number; h: number }, pad = 16): { k: number; x: number; y: number } {
+export function frame(box: Box, view: { w: number; h: number }, pad = 22): { k: number; x: number; y: number } {
   const k = Math.min(1.8, Math.max(0.4, Math.min(view.w / (box.x1 - box.x0 + pad * 2), view.h / (box.y1 - box.y0 + pad * 2))))
   return { k, x: (-(box.x0 + box.x1) / 2) * k, y: (-(box.y0 + box.y1) / 2) * k }
 }
