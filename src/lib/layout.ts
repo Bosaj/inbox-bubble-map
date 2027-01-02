@@ -1,4 +1,4 @@
-import { forceCollide, forceManyBody, forceRadial, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force'
+import { forceCollide, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force'
 import type { Category, Sender } from './aggregate'
 
 export interface Bubble extends SimulationNodeDatum {
@@ -11,12 +11,20 @@ export interface Bubble extends SimulationNodeDatum {
   y: number
 }
 
+/** How far the rings are pulled out of round: a tall phone screen gets tall rings, so the map fills it. */
+export interface Stretch {
+  x: number
+  y: number
+}
+export const ROUND: Stretch = { x: 1, y: 1 }
+
 export interface Scale {
   ringFor: (days: number) => number
   radiusFor: (count: number) => number
   rings: { radius: number; days: number }[]
   centerR: number
   now: number
+  stretch: Stretch
 }
 
 export interface Layout {
@@ -34,7 +42,7 @@ export const SECTOR: Record<Category, number> = { bulk: -Math.PI / 2 - 0.5, auto
 const R_MIN = 19
 
 /** Bigger = more messages, distance from "you" ∝ log(days since last message). */
-export function makeScale(senders: Sender[], size: number, now: number = Math.max(0, ...senders.map((s) => s.last))): Scale {
+export function makeScale(senders: Sender[], size: number, now: number = Math.max(0, ...senders.map((s) => s.last)), stretch: Stretch = ROUND): Scale {
   const half = size / 2
   const centerR = Math.max(22, size * 0.04)
   const inner = centerR + 36
@@ -51,7 +59,7 @@ export function makeScale(senders: Sender[], size: number, now: number = Math.ma
   const radiusFor = (count: number) => raw(count) * fit
 
   const rings = [7, 30, 365].filter((d) => d < maxDays).map((days) => ({ days, radius: ringFor(days) }))
-  return { ringFor, radiusFor, rings, centerR, now }
+  return { ringFor, radiusFor, rings, centerR, now, stretch }
 }
 
 const golden = Math.PI * (3 - Math.sqrt(5))
@@ -60,17 +68,35 @@ export function makeBubble(s: Sender, i: number, scale: Scale, emerge = false): 
   const ring = scale.ringFor((scale.now - s.last) / DAY)
   const a = SECTOR[s.category] + ((i * golden) % 1.6) - 0.8
   const start = emerge ? scale.centerR + 10 + (i % 7) * 4 : ring
-  return { id: s.key, sender: s, r: scale.radiusFor(s.count), ring, phase: (i * 2.39996) % (Math.PI * 2), x: Math.cos(a) * start, y: Math.sin(a) * start }
+  return { id: s.key, sender: s, r: scale.radiusFor(s.count), ring, phase: (i * 2.39996) % (Math.PI * 2), x: Math.cos(a) * start * scale.stretch.x, y: Math.sin(a) * start * scale.stretch.y }
 }
 
 export const CENTER_ID = '__you'
 
+/** d3's forceRadial for stretched rings: pulls each bubble along its line to "you" until it is on its ring. */
+function ringForce(strength: number, { x: sx, y: sy }: Stretch) {
+  let nodes: Bubble[] = []
+  const force = (alpha: number) => {
+    for (const n of nodes) {
+      if (n.id === CENTER_ID) continue
+      const r = Math.hypot(n.x / sx, n.y / sy) || 1e-6
+      const k = ((n.ring - r) * strength * alpha) / r
+      n.vx = (n.vx ?? 0) + n.x * k
+      n.vy = (n.vy ?? 0) + n.y * k
+    }
+  }
+  force.initialize = (all: Bubble[]) => {
+    nodes = all
+  }
+  return force
+}
+
 /** The forces shared by the static layout and the live map. */
-export function applyForces(sim: ReturnType<typeof forceSimulation<Bubble>>, strength = 1) {
+export function applyForces(sim: ReturnType<typeof forceSimulation<Bubble>>, strength = 1, stretch: Stretch = ROUND) {
   return sim
-    .force('radial', forceRadial<Bubble>((d) => d.ring, 0, 0).strength((d) => (d.id === CENTER_ID ? 0 : 0.55 * strength)))
-    .force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : Math.cos(SECTOR[d.sender.category]) * d.ring)).strength(0.06 * strength))
-    .force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : Math.sin(SECTOR[d.sender.category]) * d.ring)).strength(0.06 * strength))
+    .force('radial', ringForce(0.55 * strength, stretch))
+    .force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : Math.cos(SECTOR[d.sender.category]) * d.ring * stretch.x)).strength(0.06 * strength))
+    .force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : Math.sin(SECTOR[d.sender.category]) * d.ring * stretch.y)).strength(0.06 * strength))
     .force('charge', forceManyBody<Bubble>().strength(-1.5))
     .force('collide', forceCollide<Bubble>((d) => d.r + 2).iterations(3))
 }
@@ -90,6 +116,23 @@ export function computeLayout(senders: Sender[], size: number, now?: number): La
   return { bubbles, rings: scale.rings, extent, centerR: scale.centerR }
 }
 
+export interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/** The rectangle around bubbles (and "you"). */
+export const boundsOf = (bubbles: { x: number; y: number; r: number }[], centerR: number): Box =>
+  bubbles.reduce((b, d) => ({ x0: Math.min(b.x0, d.x - d.r), y0: Math.min(b.y0, d.y - d.r), x1: Math.max(b.x1, d.x + d.r), y1: Math.max(b.y1, d.y + d.r) }), { x0: -centerR, y0: -centerR, x1: centerR, y1: centerR })
+
+/** Zoom and shift that show `box` as large as the view allows; `view` is measured in map units around the middle. */
+export function frame(box: Box, view: { w: number; h: number }, pad = 16): { k: number; x: number; y: number } {
+  const k = Math.min(1.8, Math.max(0.4, Math.min(view.w / (box.x1 - box.x0 + pad * 2), view.h / (box.y1 - box.y0 + pad * 2))))
+  return { k, x: (-(box.x0 + box.x1) / 2) * k, y: (-(box.y0 + box.y1) / 2) * k }
+}
+
 export interface LabelBox {
   x: number
   y: number
@@ -105,9 +148,10 @@ const roomAt = (box: LabelBox, dots: { x: number; y: number; r: number }[]) =>
  * Where to write a ring's label so that no bubble hides it: stay at `current` while there is
  * room, otherwise take the emptiest spot on the ring that is inside the map and clear of `taken`.
  */
-export function labelAngle(radius: number, size: { w: number; h: number }, dots: { x: number; y: number; r: number }[], current: number, extent: number, taken: LabelBox[] = []): number {
-  const at = (a: number): LabelBox => ({ x: Math.cos(a) * radius, y: Math.sin(a) * radius, ...size })
-  const fits = (b: LabelBox) => Math.abs(b.x) + b.w <= extent && Math.abs(b.y) + b.h <= extent && taken.every((o) => Math.abs(o.x - b.x) > o.w + b.w || Math.abs(o.y - b.y) > o.h + b.h)
+export function labelAngle(radius: number, size: { w: number; h: number }, dots: { x: number; y: number; r: number }[], current: number, extent: number | Box, taken: LabelBox[] = [], stretch: Stretch = ROUND): number {
+  const seen = typeof extent === 'number' ? { x0: -extent, y0: -extent, x1: extent, y1: extent } : extent
+  const at = (a: number): LabelBox => ({ x: Math.cos(a) * radius * stretch.x, y: Math.sin(a) * radius * stretch.y, ...size })
+  const fits = (b: LabelBox) => b.x - b.w >= seen.x0 && b.x + b.w <= seen.x1 && b.y - b.h >= seen.y0 && b.y + b.h <= seen.y1 && taken.every((o) => Math.abs(o.x - b.x) > o.w + b.w || Math.abs(o.y - b.y) > o.h + b.h)
   const here = fits(at(current)) ? roomAt(at(current), dots) : -Infinity
   if (here >= 0) return current
   let best = { a: current, room: here }
