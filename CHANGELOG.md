@@ -32,6 +32,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Buttons in the desktop toolbar and panels are at least 40 pixels high.
 
 ### Fixed
+- Escape closes the Export and account menus too.
+- *Install app* also shows on the map and in the phone's menu. The browser offers it once, before those buttons exist, so they missed it.
+- Letting go of the lasso no longer opens a sender as well.
+- *By company* stays on one line in the table view on laptops.
 - The start page shows the official *Sign in with Google* and *Sign in with Microsoft* buttons. Google's was a plain envelope there, and Microsoft's had the app's own colours in the connect dialog.
 - The map saved as a picture had empty circles where the logos were.
 - Ring labels on the map (last 7 days, last 30 days…) were hidden behind bubbles. They now move to a free spot on their ring.

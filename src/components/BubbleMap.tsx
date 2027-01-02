@@ -111,6 +111,8 @@ export function BubbleMap(props: Props) {
   const pinnedRef = useRef<Set<string>>(new Set())
   const drag = useRef<Drag | null>(null)
   const lasso = useRef<{ x0: number; y0: number; additive: boolean } | null>(null)
+  /** The browser also reports a click when a lasso is let go; that one selects nothing. */
+  const lassoed = useRef(false)
   const toolRef = useRef(tool)
   toolRef.current = tool
   const multiRef = useRef(multi)
@@ -398,6 +400,7 @@ export function BubbleMap(props: Props) {
   /* ---------- lasso on empty space (select tool, or Shift-drag) ---------- */
 
   const onSvgDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    lassoed.current = false
     if ((e.target as Element).closest('[data-bubble]')) return
     if (tool !== 'select' && !e.shiftKey) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -417,7 +420,8 @@ export function BubbleMap(props: Props) {
     if (!l || !rect) return setRect(null)
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     const inside = [...nodesRef.current.values()].filter((n) => n.x >= rect.x && n.x <= rect.x + rect.w && n.y >= rect.y && n.y <= rect.y + rect.h).map((n) => n.id)
-    if (rect.w > 4 || rect.h > 4) onMulti(new Set([...(l.additive ? multi : []), ...inside]))
+    lassoed.current = rect.w > 4 || rect.h > 4
+    if (lassoed.current) onMulti(new Set([...(l.additive ? multi : []), ...inside]))
     setRect(null)
   }
 
@@ -446,7 +450,7 @@ export function BubbleMap(props: Props) {
         className={`h-full w-full max-lg:h-[calc(100%-56px)] touch-none select-none ${tool === 'select' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
         role="img"
         aria-label={tx.mapAria(senders.length, layout === 'orbit')}
-        onClick={(ev) => ev.target === svgRef.current && !rect && onBackground(ev.clientX, ev.clientY)}
+        onClick={(ev) => ev.target === svgRef.current && !lassoed.current && onBackground(ev.clientX, ev.clientY)}
         onPointerDown={onSvgDown}
         onPointerMove={onSvgMove}
         onPointerUp={onSvgUp}

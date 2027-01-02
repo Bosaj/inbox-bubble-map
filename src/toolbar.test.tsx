@@ -24,3 +24,14 @@ it('names the topics on a laptop, and keeps grouping and the number of bubbles i
   expect(screen.getByRole('radio', { name: 'By address' })).toHaveAttribute('aria-checked', 'true')
   expect(within(screen.getByRole('dialog', { name: '' })).getByRole('combobox')).toHaveValue('120')
 }, 20_000)
+
+it('closes the Export menu with Escape, and keeps one listener however often the map is drawn again', async () => {
+  history.replaceState(null, '', '/?demo&lang=en')
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Export' }, { timeout: 5000 }))
+  const added = vi.spyOn(window, 'addEventListener')
+  await userEvent.type(screen.getByPlaceholderText(STRINGS.en.search), 'at')
+  expect(added.mock.calls.filter(([type]) => String(type) === 'keydown')).toHaveLength(0)
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+}, 20_000)
