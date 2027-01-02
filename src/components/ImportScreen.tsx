@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { GoogleButton } from './GoogleButton'
 import { MicrosoftButton } from './MicrosoftButton'
 import { ProviderLogo } from './ProviderLogo'
+import { BrandName, Logo } from './Logo'
 import { AccountList } from './AccountMenu'
 import { Landing, SiteLinks } from './Landing'
 import type { AccountRef } from '../lib/store'
@@ -36,20 +37,6 @@ interface Props {
   onProvider: (p: Provider, appPassword?: boolean) => void
   progress: Progress | null
   error: string | null
-}
-
-function Logo() {
-  return (
-    <svg viewBox="0 0 64 64" className="size-full" aria-hidden>
-      <g stroke="var(--surface)" strokeWidth="2">
-        <circle cx="25" cy="27" r="13" fill="var(--c-bulk)" />
-        <circle cx="44" cy="22" r="8" fill="var(--c-automated)" />
-        <circle cx="42" cy="42" r="10" fill="var(--c-people)" />
-        <circle cx="22" cy="46" r="6" fill="var(--accent)" />
-      </g>
-      <circle cx="33" cy="33" r="4.5" fill="var(--ink)" />
-    </svg>
-  )
 }
 
 /** Shown between a sign-in (or a return visit) and the map, so the start page never flashes in between. */
@@ -141,11 +128,7 @@ export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles
             <span className="size-12">
               <Logo />
             </span>
-            <span className="font-display text-[22px]">
-              {t.brand.before}
-              <em className="text-accent">{t.brand.em}</em>
-              {t.brand.after}
-            </span>
+            <BrandName className="text-[22px]" />
           </div>
           <h1 className="font-display text-[44px] leading-[0.98] rtl:text-[36px] rtl:leading-[1.25] sm:text-[72px] sm:rtl:text-[60px]">
             {t.hero.before}
@@ -175,7 +158,7 @@ export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles
             <Lock size={16} className="mt-0.5 shrink-0 text-accent" />
             <span>
               <strong className="font-semibold text-ink">{t.privacyTitle}</strong> {t.privacy}{' '}
-              <a href={`/privacy.html#${lang}`} target="_blank" rel="noopener" className="font-medium text-accent underline underline-offset-2">
+              <a href={`/privacy.html#${lang}`} target="_blank" rel="noopener" className="link">
                 {t.privacyLink}
               </a>
             </span>
@@ -258,7 +241,7 @@ export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles
                     {t.mboxSteps.map((step, i) => (
                       <li key={i}>
                         {step(
-                          <a href="https://takeout.google.com/" target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+                          <a href="https://takeout.google.com/" target="_blank" rel="noreferrer" className="link">
                             Google Takeout
                           </a>,
                         )}

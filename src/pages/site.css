@@ -1,0 +1,66 @@
+/* One language at a time. /lang.js names it on <html>; without scripts the address does (#en, #fr, #ar). */
+.site {
+  display: none;
+}
+:root[data-lang='en'] .site[lang='en'],
+:root[data-lang='fr'] .site[lang='fr'],
+:root[data-lang='ar'] .site[lang='ar'],
+:root:not([data-lang]) .site:target,
+:root:not([data-lang]) .site:has(:target),
+:root:not([data-lang]) body:not(:has(.site:target, .site :target)) .site[lang='en'] {
+  display: flex;
+}
+
+.theme-light,
+.theme-dark,
+:root[data-theme='light'] .theme-system,
+:root[data-theme='dark'] .theme-system {
+  display: none;
+}
+:root[data-theme='light'] .theme-light,
+:root[data-theme='dark'] .theme-dark {
+  display: block;
+}
+
+/* written text: privacy policy, terms and the guide's steps */
+.prose-site {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.prose-site strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.prose-site p + p,
+.prose-site p + ul,
+.prose-site ul + p {
+  margin-top: 0.75rem;
+}
+.prose-site ul {
+  display: grid;
+  gap: 0.6rem;
+}
+.prose-site ul > li {
+  position: relative;
+  padding-inline-start: 1.25rem;
+}
+.prose-site ul > li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.1rem;
+  top: 0.62em;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 99px;
+  background: var(--accent);
+}
+.prose-site .small {
+  font-size: 12.5px;
+}
+@media print {
+  .site header,
+  .site nav {
+    display: none;
+  }
+}

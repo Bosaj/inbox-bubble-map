@@ -70,7 +70,7 @@ export function ConnectDialog({ staySignedIn, provider, startWithAppPassword = f
   const steps = t.providerSteps[provider.id]
   const showForm = provider.id !== 'outlook' && (!oauth || appPassword)
   const link = (href: string, text: string) => (
-    <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-2">
+    <a href={href} target="_blank" rel="noreferrer" className="link">
       {text}
     </a>
   )
@@ -125,7 +125,7 @@ export function ConnectDialog({ staySignedIn, provider, startWithAppPassword = f
             {onMicrosoftHere && (
               <div role="status" className="rounded-2xl bg-accent-soft p-3 text-[13px]">
                 <p>{t.msPopup.hint}</p>
-                <button type="button" onClick={onMicrosoftHere} className="min-h-10 font-semibold text-accent underline underline-offset-2 max-lg:min-h-11">
+                <button type="button" onClick={onMicrosoftHere} className="link min-h-10 max-lg:min-h-11">
                   {t.msPopup.here}
                 </button>
               </div>
@@ -155,7 +155,7 @@ export function ConnectDialog({ staySignedIn, provider, startWithAppPassword = f
               {t.outlookSteps.map((step, i) => (
                 <li key={i}>
                   {step(
-                    <a className="font-medium text-accent hover:underline" href="https://www.thunderbird.net" target="_blank" rel="noreferrer">
+                    <a className="link" href="https://www.thunderbird.net" target="_blank" rel="noreferrer">
                       Thunderbird
                     </a>,
                   )}
