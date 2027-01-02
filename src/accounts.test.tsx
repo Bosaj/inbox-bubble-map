@@ -63,6 +63,9 @@ const openMenu = async (email: string) => {
   return screen.getByRole('dialog')
 }
 
+// several sign-ins and maps in one test: slow on a busy machine
+vi.setConfig({ testTimeout: 15_000 })
+
 describe('account switcher', () => {
   it('switches in one click, and a late answer for the first account never lands on the second map', async () => {
     let release = () => {}

@@ -6,7 +6,7 @@ export function emWidth(text: string): number {
   if (known !== undefined) return known
   if (canvas === undefined) {
     try {
-      canvas = document.createElement('canvas').getContext('2d')
+      canvas = document.createElement('canvas').getContext('2d') ?? null
       if (canvas) canvas.font = "600 100px 'Geist Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif"
     } catch {
       canvas = null // no canvas (tests)
@@ -39,6 +39,19 @@ function splits(label: string): [string, string][] {
  * as large as it fits. Null when it doesn't fit: a cut name says less than the logo alone.
  */
 export function fitName(label: string, r: number, width: (text: string) => number = emWidth): NameFit | null {
+  if (width !== emWidth) return compute(label, r, width)
+  // every bubble asks again on each step of a zoom
+  const key = `${Math.round(r * 2)} ${label}`
+  let fit = fits.get(key)
+  if (fit === undefined) {
+    if (fits.size > 5000) fits.clear()
+    fits.set(key, (fit = compute(label, Math.round(r * 2) / 2, width)))
+  }
+  return fit
+}
+const fits = new Map<string, NameFit | null>()
+
+function compute(label: string, r: number, width: (text: string) => number): NameFit | null {
   const room = (bottom: number) => (bottom < r * 0.95 ? 2 * Math.sqrt(r * r - bottom * bottom) - 5 : 0)
   const pairs = splits(label)
   for (let font = Math.min(MAX, r * 0.34); font >= MIN; font -= 0.5) {

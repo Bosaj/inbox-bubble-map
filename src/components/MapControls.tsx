@@ -34,7 +34,7 @@ export function Popover({ children, onClose, width = 'w-80' }: { children: React
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div role="dialog" className={`enter absolute end-0 top-12 z-40 ${width} rounded-[22px] border border-line bg-surface-solid p-4 shadow-pop`}>
+      <div role="dialog" className={`enter absolute end-0 top-12 z-40 max-h-[calc(100dvh-200px)] overflow-y-auto overscroll-contain ${width} rounded-[22px] border border-line bg-surface-solid p-4 shadow-pop`}>
         {children}
       </div>
     </>
@@ -70,7 +70,7 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
 const TOPIC_ICON: Record<Topic, LucideIcon> = { shopping: ShoppingBag, finance: CreditCard, travel: Plane, work: Briefcase, social: Users, security: ShieldAlert }
 
 /** One topic at a time: pressing the chosen one again shows everybody. Topics nobody writes about are left out. */
-export function TopicControl({ counts, value, onChange, dense, className = '' }: { dense?: boolean; counts: Record<Topic, number>; value: Topic | null; onChange: (t: Topic | null) => void; className?: string }) {
+export function TopicControl({ counts, value, onChange, className = '' }: { counts: Record<Topic, number>; value: Topic | null; onChange: (t: Topic | null) => void; className?: string }) {
   const { t } = useI18n()
   const present = TOPICS.filter((x) => counts[x] > 0 || x === value)
   if (!present.length) return null
@@ -88,7 +88,7 @@ export function TopicControl({ counts, value, onChange, dense, className = '' }:
             onClick={() => onChange(on ? null : x)}
             className={`press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${on ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong text-ink-2 hover:border-ink-3 hover:text-ink'}`}
           >
-            <Icon size={15} className={on ? 'text-accent' : ''} /> <span className={dense && !on ? 'max-2xl:sr-only' : ''}>{t.topic[x].label}</span>
+            <Icon size={15} className={on ? 'text-accent' : ''} /> {t.topic[x].label}
             <span className="tabular text-ink-3">{counts[x]}</span>
           </button>
         )

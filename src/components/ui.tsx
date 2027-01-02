@@ -17,6 +17,8 @@ export function useMedia(query: string): boolean {
 }
 /** Phones and tablets: menus and the side panel become bottom sheets. */
 export const COMPACT = '(max-width: 1023px)'
+/** Laptops: the toolbar has no room for every control. */
+export const LAPTOP = '(max-width: 1535px)'
 export const PHONE = '(max-width: 639px)'
 
 /** Category colours. Labels live in the string tables (t.cat). */
