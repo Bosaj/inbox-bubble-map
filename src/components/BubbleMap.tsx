@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { forceManyBody, forceRadial, forceSimulation, forceX, forceY, type Simulation } from 'd3-force'
 import { select } from 'd3-selection'
 import 'd3-transition'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import type { Sender } from '../lib/aggregate'
-import { applyForces, centerNode, CENTER_ID, labelAngle, makeBubble, makeScale, SECTOR, type Bubble, type LabelBox } from '../lib/layout'
+import { applyForces, boundsOf, centerNode, CENTER_ID, frame, labelAngle, makeBubble, makeScale, ROUND, SECTOR, type Bubble, type LabelBox, type Stretch } from '../lib/layout'
 import { CATEGORY_VAR, CLUSTER, fillFor, initials, logoDomain, logoUrl, plainBadge, providerDomain, type ColorBy, type LayoutMode } from '../lib/display'
-import { ago, Dot, num, pct, PHONE, useMedia } from './ui'
+import { ago, COMPACT, Dot, num, pct, PHONE, useMedia } from './ui'
 import { useI18n } from '../i18n'
 
 interface Props {
@@ -58,20 +58,31 @@ function driftForce(strength: number) {
 }
 
 /** Positional forces for each layout mode; collide/charge/drift stay the same. */
-function applyLayout(sim: Simulation<Bubble, undefined>, mode: LayoutMode, f: number) {
+function applyLayout(sim: Simulation<Bubble, undefined>, mode: LayoutMode, f: number, stretch: Stretch) {
   if (mode === 'orbit') {
-    applyForces(sim, 0.35)
+    applyForces(sim, 0.35, stretch)
     return
   }
   sim.force('radial', mode === 'clusters' ? null : forceRadial<Bubble>(0, 0, 0).strength(0))
   sim.force('charge', forceManyBody<Bubble>().strength(-1.5))
   if (mode === 'clusters') {
-    sim.force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].x * f)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
-    sim.force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].y * f)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
+    sim.force('sx', forceX<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].x * f * stretch.x)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
+    sim.force('sy', forceY<Bubble>((d) => (d.id === CENTER_ID ? 0 : CLUSTER[d.sender.category].y * f * stretch.y)).strength((d) => (d.id === CENTER_ID ? 0 : 0.07)))
   } else {
     sim.force('sx', forceX<Bubble>(0).strength(0.003))
     sim.force('sy', forceY<Bubble>(0).strength(0.003))
   }
+}
+
+/** Where the bubbles will come to rest, without waiting for the animation. */
+function settle(nodes: Bubble[], centerR: number, mode: LayoutMode, f: number, stretch: Stretch): Bubble[] {
+  const copy = nodes.map((n) => ({ ...n }))
+  const sim = forceSimulation<Bubble>([centerNode(centerR), ...copy]).velocityDecay(0.32).alphaTarget(IDLE).stop()
+  applyForces(sim, 0.35, stretch)
+  applyLayout(sim, mode, f, stretch)
+  // fewer steps for very full maps: this runs before the next frame
+  for (let i = nodes.length > 400 ? 80 : nodes.length > 150 ? 160 : 300; i > 0; i--) sim.tick()
+  return copy
 }
 
 const PARTICLES = Array.from({ length: 10 }, (_, i) => {
@@ -86,7 +97,11 @@ export function BubbleMap(props: Props) {
   const { t: tx } = useI18n()
   const size = useMedia(PHONE) ? SIZE_PHONE : SIZE
   const HALF = size / 2 + 40
-  const scale = useMemo(() => makeScale(senders, size), [senders, size])
+  const [box, setBox] = useState({ w: 0, h: 0 }) // the drawing area in CSS pixels
+  // steps of 0.2, so the address bar sliding away does not move the map
+  const tall = box.w ? Math.round(Math.min(1.6, Math.max(1, box.h / box.w)) * 5) / 5 : 1
+  const stretch = useMemo<Stretch>(() => (tall > 1 ? { x: 1, y: tall } : ROUND), [tall])
+  const scale = useMemo(() => makeScale(senders, size, undefined, stretch), [senders, size, stretch])
   const ownRef = useRef<SVGSVGElement>(null)
   const svgRef = externalRef ?? ownRef
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -113,17 +128,36 @@ export function BubbleMap(props: Props) {
   const [pinVersion, setPinVersion] = useState(0)
   const [logoState, setLogoState] = useState<Record<string, 'ok' | 'failed'>>({})
   const mark = (d: string, v: 'ok' | 'failed') => setLogoState((x) => (x[d] === v ? x : { ...x, [d]: v }))
-  const [fit, setFit] = useState(1) // CSS pixels per map unit at zoom 1
+  const fit = box.w ? Math.max(0.1, Math.min(box.w, box.h) / (HALF * 2)) : 1 // CSS pixels per map unit at zoom 1
+  const view = box.w ? { w: box.w / fit, h: box.h / fit } : { w: HALF * 2, h: HALF * 2 } // the visible part, in map units at zoom 1
+  const covered = (preview || !useMedia(COMPACT) ? 68 : 0) / fit // the legend (or the demo button) lies over the lower edge
+  const moved = useRef(false) // the user zoomed or panned: leave the view alone until "reset"
   const reduced = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const colorCtx = useMemo(() => ({ now: scale.now, maxDays: Math.max(30, ...senders.map((s) => (scale.now - s.last) / 86_400_000)) }), [scale.now, senders])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = svgRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setFit(Math.max(0.1, Math.min(el.clientWidth, el.clientHeight) / (HALF * 2))))
+    const measure = () => setBox((b) => (b.w === el.clientWidth && b.h === el.clientHeight ? b : { w: el.clientWidth, h: el.clientHeight }))
+    measure()
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [HALF, svgRef])
+  }, [svgRef])
+
+  /** Shows all bubbles as large as the screen allows. */
+  const goHome = (ms: number, rested = false) => {
+    if (!zoomRef.current || !svgRef.current || !nodesRef.current.size) return
+    const home = frame(boundsOf(rested ? [...nodesRef.current.values()] : settle([...nodesRef.current.values()], scale.centerR, layout, size / SIZE, stretch), scale.centerR), { w: view.w, h: view.h - covered })
+    home.y -= covered / 2
+    const now = tRef.current
+    // not for a few bubbles more or less: a map that keeps moving is hard to read
+    if (ms === 500 && Math.abs(home.k / now.k - 1) < 0.02 && Math.hypot(home.x - now.x, home.y - now.y) < view.w * 0.012) return
+    const to = zoomIdentity.translate(home.x, home.y).scale(home.k)
+    const svg = select(svgRef.current)
+    if (ms && !reduced) svg.transition().duration(ms).call(zoomRef.current.transform, to)
+    else svg.call(zoomRef.current.transform, to)
+  }
 
   /** Moves each ring's label to a spot that no bubble covers. */
   const placeLabels = useRef(() => {})
@@ -136,9 +170,11 @@ export function BubbleMap(props: Props) {
       const text = el.querySelector('text')!
       const font = Number(text.getAttribute('font-size'))
       const w = (text.getComputedTextLength?.() || text.textContent!.length * font * 0.55) / 2 + font * 0.5
-      const angle = labelAngle(ring.radius, { w, h: font * 0.85 }, dots, angleRef.current.get(ring.days) ?? -Math.PI / 4, HALF, taken)
+      const { k, x: tx0, y: ty0 } = tRef.current
+      const seen = { x0: (-view.w / 2 - tx0) / k, y0: (-view.h / 2 - ty0) / k, x1: (view.w / 2 - tx0) / k, y1: (view.h / 2 - ty0) / k }
+      const angle = labelAngle(ring.radius, { w, h: font * 0.85 }, dots, angleRef.current.get(ring.days) ?? -Math.PI / 4, seen, taken, stretch)
       angleRef.current.set(ring.days, angle)
-      const [x, y] = [Math.cos(angle) * ring.radius, Math.sin(angle) * ring.radius]
+      const [x, y] = [Math.cos(angle) * ring.radius * stretch.x, Math.sin(angle) * ring.radius * stretch.y]
       taken.push({ x, y, w, h: font * 0.85 })
       el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
       const plate = el.querySelector('rect')!
@@ -150,6 +186,13 @@ export function BubbleMap(props: Props) {
   const notifyPins = () => {
     setPinVersion((v) => v + 1)
     onPinned?.(pinnedRef.current.size)
+  }
+
+  // the forecast of where bubbles stop can be a little off: look once more when they have stopped
+  const restTicks = useRef(0)
+  const onRest = useRef(() => {})
+  onRest.current = () => {
+    if (!moved.current && !drag.current && box.w) goHome(500, true)
   }
 
   // one simulation for the component's lifetime
@@ -169,6 +212,7 @@ export function BubbleMap(props: Props) {
           }
         }
         if (ticks++ % 20 === 0) placeLabels.current()
+        if (++restTicks.current === 110) onRest.current()
       })
     if (!reduced) sim.force('drift', driftForce(0.05))
     simRef.current = sim
@@ -197,7 +241,7 @@ export function BubbleMap(props: Props) {
     const sim = simRef.current
     if (!sim) return
     sim.nodes([centerNode(scale.centerR), ...list])
-    applyLayout(sim, layout, size / SIZE)
+    applyLayout(sim, layout, size / SIZE, stretch)
     if (reduced) {
       for (let i = 0; i < 300; i++) sim.tick()
       sim.alpha(0)
@@ -210,13 +254,24 @@ export function BubbleMap(props: Props) {
   useEffect(() => {
     const sim = simRef.current
     if (!sim) return
-    applyLayout(sim, layout, size / SIZE)
+    applyLayout(sim, layout, size / SIZE, stretch)
     if (reduced) {
       for (let i = 0; i < 300; i++) sim.tick()
       return
     }
     sim.alpha(0.7).restart()
-  }, [layout, reduced, size])
+  }, [layout, reduced, size, stretch])
+
+  // bring the whole map into view: at once when it opens, gently when its bubbles change
+  const framed = useRef('')
+  useEffect(() => {
+    restTicks.current = 0
+    if (!senders.length || moved.current || !box.w) return
+    const shape = `${box.w}x${box.h} ${layout}`
+    // a few bubbles more or less: onRest looks after that, once they have stopped
+    if (framed.current !== shape) goHome(framed.current && !framed.current.endsWith(` ${layout}`) ? 600 : 0)
+    framed.current = shape
+  }, [senders, scale, layout, box]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // "unpin all"
   useEffect(() => {
@@ -242,6 +297,7 @@ export function BubbleMap(props: Props) {
         return !ev.ctrlKey && !ev.button
       })
       .on('zoom', (e) => {
+        if (e.sourceEvent) moved.current = true
         tRef.current = e.transform
         setT(e.transform)
       })
@@ -253,8 +309,14 @@ export function BubbleMap(props: Props) {
     }
   }, [svgRef])
 
-  const zoomBy = (k: number) => zoomRef.current && svgRef.current && select(svgRef.current).transition().duration(250).call(zoomRef.current.scaleBy, k)
-  const reset = () => zoomRef.current && svgRef.current && select(svgRef.current).transition().duration(350).call(zoomRef.current.transform, zoomIdentity)
+  const zoomBy = (k: number) => {
+    moved.current = true
+    if (zoomRef.current && svgRef.current) select(svgRef.current).transition().duration(250).call(zoomRef.current.scaleBy, k)
+  }
+  const reset = () => {
+    moved.current = false
+    goHome(600, true)
+  }
 
   const toSim = (clientX: number, clientY: number) => {
     const svg = svgRef.current!
@@ -412,7 +474,7 @@ export function BubbleMap(props: Props) {
         <g transform={t.toString()}>
           {layout === 'orbit' &&
             scale.rings.map((ring) => (
-              <circle key={ring.days} aria-hidden r={ring.radius} fill="none" stroke="var(--grid)" strokeWidth={1.5 / t.k} strokeDasharray={`${6 / t.k} ${8 / t.k}`} />
+              <ellipse key={ring.days} aria-hidden rx={ring.radius * stretch.x} ry={ring.radius * stretch.y} fill="none" stroke="var(--grid)" strokeWidth={1.5 / t.k} strokeDasharray={`${6 / t.k} ${8 / t.k}`} />
             ))}
           <g aria-hidden>
             {layout === 'orbit' &&
@@ -560,8 +622,8 @@ export function BubbleMap(props: Props) {
             (Object.keys(CLUSTER) as (keyof typeof CLUSTER)[]).map((c) => (
               <text
                 key={c}
-                x={(CLUSTER[c].x * size) / SIZE}
-                y={((CLUSTER[c].y - 235) * size) / SIZE}
+                x={(CLUSTER[c].x * size * stretch.x) / SIZE}
+                y={((CLUSTER[c].y * stretch.y - 235) * size) / SIZE}
                 textAnchor="middle"
                 className="font-display"
                 fontSize={Math.max(32 / Math.sqrt(t.k), 17 / px)}
