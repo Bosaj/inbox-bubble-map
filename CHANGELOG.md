@@ -32,6 +32,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Buttons in the desktop toolbar and panels are at least 40 pixels high.
 
 ### Fixed
+- Cards and bars of glass blur what is behind them again in Chrome, Edge and Firefox. The card next to a bubble was hard to read over other bubbles.
 - Escape closes the Export and account menus too.
 - *Install app* also shows on the map and in the phone's menu. The browser offers it once, before those buttons exist, so they missed it.
 - Letting go of the lasso no longer opens a sender as well.
