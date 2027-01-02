@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo inbox is dated back from today and its mail is in English, French or Arabic, following the language switcher.
 
 ### Changed
+- The sign-in box is shorter and uses plain words. IMAP, app passwords and Google Takeout are each explained in one line. Google sign-in, for invited testers only, opens from a line below.
 - The guide, privacy policy, terms and error page share the app's design: its header with the language and theme switches, its fonts, cards, buttons and footer. Each guide step is a card with numbered actions and its picture, long pages have a table of contents, and a language or theme chosen there is kept in the app.
 - Links inside text use the accent colour without the browser's underline. The small window that finishes a Microsoft sign-in has the app's colours and language.
 - Start page: the demo is the main button, the light and dark switch is there too, and the footer has a contact link. A wrong address shows a page in English, French and Arabic instead of the host's error.

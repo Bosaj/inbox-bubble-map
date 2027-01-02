@@ -71,21 +71,22 @@ export function OpeningScreen({ label, progress, onCancel }: { label: string; pr
 
 const byId = (id: ProviderId) => PROVIDERS.find((p) => p.id === id)!
 
-function WayGroup({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+/** Something few people need: closed until asked for. */
+function More({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <section className={open ? '' : 'mt-3'}>
-      <h2 className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-ink-2">
-        <span className={`size-2 rounded-full ${open ? 'bg-people' : 'border border-ink-3'}`} /> {title}
-      </h2>
-      <div className="grid gap-2">{children}</div>
-    </section>
+    <details className="group rounded-xl px-1 text-[13px] text-ink-2">
+      <summary className="flex min-h-10 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
+        <ChevronDown size={15} className="shrink-0 transition-transform group-open:rotate-180" /> {title}
+      </summary>
+      <div className="pb-2 pt-1">{children}</div>
+    </details>
   )
 }
 
-function Way({ id, title, hint, onClick }: { id: ProviderId; title: string; hint: string; onClick: () => void }) {
+function Way({ icon, title, hint, onClick }: { icon: ReactNode; title: string; hint: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="press flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-line bg-surface-2 px-2.5 py-2 text-start hover:border-ink-3">
-      <ProviderLogo id={id} />
+      {icon}
       <span className="min-w-0">
         <span className="block text-[13.5px] font-semibold leading-tight">{title}</span>
         <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-2">{hint}</span>
@@ -195,31 +196,27 @@ export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles
                     <AccountList accounts={accounts} onPick={onAccount} />
                   </div>
                 )}
-                <p className="text-[14px] font-semibold">{t.connectInbox}</p>
-                <p className="mb-3 mt-1 text-[12.5px] leading-relaxed text-ink-2">{t.ways.note}</p>
+                <h2 className="text-[18px] font-semibold leading-tight">{t.connectInbox}</h2>
+                <p className="mb-4 mt-1 text-[13.5px] text-ink-2">{t.ways.note}</p>
 
-                <WayGroup title={t.ways.open} open>
+                <div className="grid gap-2.5">
                   <div>
                     <MicrosoftButton label={t.signInWith('Microsoft')} onClick={() => onProvider(byId('outlook'))} />
-                    <p className="mb-1 mt-1 px-1 text-[12.5px] leading-snug text-ink-2">{t.ways.outlook}</p>
+                    <p className="mt-1 px-1 text-[12.5px] leading-snug text-ink-2">{t.ways.outlook}</p>
                   </div>
-                  <Way id="gmail" title={t.ways.gmailApp} hint={t.ways.gmailAppHint} onClick={() => onProvider(byId('gmail'), true)} />
-                  <Way id="other" title={t.providerName.other!} hint={t.ways.other} onClick={() => onProvider(byId('other'))} />
-                </WayGroup>
-
-                <button
-                  type="button"
-                  onClick={() => input.current?.click()}
-                  className="press mt-2 flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line-strong bg-surface-2 px-2.5 py-3 text-start hover:border-accent"
-                >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-accent-ink shadow-card">
-                    <FileUp size={20} />
-                  </span>
-                  <span>
-                    <span className="block text-[14px] font-semibold">{t.dropTitle}</span>
-                    <span className="block text-[12.5px] text-ink-3">{t.dropFormats}</span>
-                  </span>
-                </button>
+                  <Way icon={<ProviderLogo id="gmail" />} title={t.ways.gmailApp} hint={t.ways.gmailAppPlain} onClick={() => onProvider(byId('gmail'), true)} />
+                  <Way icon={<ProviderLogo id="other" />} title={t.ways.otherTitle} hint={t.ways.other} onClick={() => onProvider(byId('other'))} />
+                  <Way
+                    icon={
+                      <span className="grid size-[34px] shrink-0 place-items-center rounded-xl bg-accent text-accent-ink">
+                        <FileUp size={18} />
+                      </span>
+                    }
+                    title={t.dropTitle}
+                    hint={t.dropHint}
+                    onClick={() => input.current?.click()}
+                  />
+                </div>
                 <input
                   ref={input}
                   type="file"
@@ -233,42 +230,32 @@ export function ImportScreen({ themeButton, resume, accounts, onAccount, onFiles
                   }}
                 />
 
-                <details className="group mt-1 rounded-xl px-1 text-[13px] text-ink-2">
-                  <summary className="flex min-h-10 max-lg:min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-ink-2 hover:text-ink">
-                    <ChevronDown size={15} className="transition-transform group-open:rotate-180" /> {t.howMbox}
-                  </summary>
-                  <ol className="mt-1 list-decimal space-y-1 ps-6 pb-2">
-                    {t.mboxSteps.map((step, i) => (
-                      <li key={i}>
-                        {step(
-                          <a href="https://takeout.google.com/" target="_blank" rel="noreferrer" className="link">
-                            Google Takeout
-                          </a>,
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-
-                <WayGroup title={t.ways.testers}>
-                  <div>
+                <div className="mt-2">
+                  <More title={t.howMbox}>
+                    <ol className="list-decimal space-y-1 ps-6">
+                      {t.mboxSteps.map((step, i) => (
+                        <li key={i}>
+                          {step(
+                            <a href="https://takeout.google.com/" target="_blank" rel="noreferrer" className="link">
+                              Google Takeout
+                            </a>,
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="mt-2">{t.dropFormats}</p>
+                  </More>
+                  <More title={t.ways.testers}>
                     <GoogleButton label={t.signInWith('Google')} onClick={() => onProvider(byId('gmail'))} />
-                    <p className="mt-1 px-1 text-[12.5px] leading-snug text-ink-2">{t.ways.googleHint}</p>
-                  </div>
-                </WayGroup>
-
-                <WayGroup title={t.ways.soon}>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-2.5 px-1 text-[12.5px] text-ink-2">
-                    {PROVIDERS.filter((p) => p.soon).map((p) => (
-                      <li key={p.id} className="flex items-center gap-2">
-                        <span className="opacity-70">
-                          <ProviderLogo id={p.id} size={24} />
-                        </span>
-                        {p.name}
-                      </li>
-                    ))}
-                  </ul>
-                </WayGroup>
+                    <p className="mt-1.5 px-1 text-[12.5px] leading-snug">{t.ways.googleHint}</p>
+                  </More>
+                </div>
+                <p className="mt-2 border-t border-line px-1 pt-3 text-[12.5px] leading-relaxed text-ink-2">
+                  <strong className="font-semibold">{t.ways.soon}</strong>{' '}
+                  {PROVIDERS.filter((p) => p.soon)
+                    .map((p) => p.name)
+                    .join(', ')}
+                </p>
               </>
             )}
             {error && (
