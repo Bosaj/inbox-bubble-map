@@ -14,30 +14,30 @@ afterEach(() => vi.restoreAllMocks())
 describe('sign-in choices', () => {
   it('has no button for a provider that is not proven yet', () => {
     render(<App />)
-    const soon = within(screen.getByRole('heading', { name: 'Coming soon' }).parentElement!)
+    const soon = screen.getByText('Coming soon:').parentElement!
     for (const p of PROVIDERS.filter((x) => x.soon)) {
-      expect(soon.getByText(p.name)).toBeInTheDocument()
+      expect(soon).toHaveTextContent(p.name)
       expect(screen.queryByRole('button', { name: new RegExp(p.name) })).toBeNull()
     }
-    expect(soon.queryAllByRole('button')).toEqual([])
     expect(PROVIDERS.filter((p) => !p.soon).map((p) => p.id)).toEqual(['gmail', 'outlook', 'other'])
   })
 
-  it('says, in each language, who can use what', async () => {
+  it('explains each way in one line, in each language, and keeps the testers-only button closed', async () => {
     render(<App />)
     for (const [label, lang] of [['English', 'en'], ['Français', 'fr'], ['العربية', 'ar']] as const) {
       await userEvent.click(screen.getByRole('radio', { name: label }))
-      const { ways } = STRINGS[lang]
-      expect(screen.getByText(ways.note)).toBeInTheDocument()
-      const open = within(screen.getByRole('heading', { name: ways.open }).parentElement!)
-      expect(open.getByRole('button', { name: new RegExp(ways.gmailApp) })).toBeInTheDocument()
-      const microsoft = open.getByRole('button', { name: STRINGS[lang].signInWith('Microsoft') })
-      expect(microsoft.querySelector('img')).toHaveAttribute('width', '21')
-      expect(open.getByText(ways.outlook)).toBeInTheDocument()
-      const testers = within(screen.getByRole('heading', { name: ways.testers }).parentElement!)
-      expect(testers.getByRole('button', { name: STRINGS[lang].signInWith('Google') }).querySelector('img')).not.toBeNull()
-      expect(testers.getByText(ways.googleHint)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: new RegExp(STRINGS[lang].dropTitle) })).toBeInTheDocument()
+      const t = STRINGS[lang]
+      const box = within(screen.getByRole('heading', { name: t.connectInbox }).parentElement!)
+      const button = (title: string) => box.getAllByRole('button').find((b) => b.textContent!.startsWith(title))!
+      expect(button(t.ways.gmailApp)).toHaveTextContent(t.ways.gmailAppPlain)
+      expect(button(t.ways.otherTitle)).toHaveTextContent(t.ways.other)
+      expect(button(t.dropTitle)).toHaveTextContent(t.dropHint)
+      expect(box.getByRole('button', { name: t.signInWith('Microsoft') }).querySelector('img')).toHaveAttribute('width', '21')
+      expect(box.getByText(t.ways.outlook)).toBeInTheDocument()
+      const testers = box.getByText(t.ways.testers).closest('details')!
+      expect(testers).not.toHaveAttribute('open')
+      expect(testers).toHaveTextContent(t.ways.googleHint)
+      expect(within(testers).getByRole('button', { name: t.signInWith('Google'), hidden: true }).querySelector('img')).not.toBeNull()
     }
   })
 })

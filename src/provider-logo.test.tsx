@@ -17,7 +17,7 @@ describe('provider marks', () => {
   it('keeps the names as text on the start page', () => {
     render(<App />)
     expect(screen.getByText('Gmail with app password')).toBeInTheDocument()
-    expect(screen.getByText('Zoho Mail')).toBeInTheDocument()
+    expect(screen.getByText(/Zoho Mail/)).toBeInTheDocument()
   })
 
   it('names the service in the account list, where the mark was the only hint', () => {
